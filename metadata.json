@@ -1,0 +1,6 @@
+{
+  "name": "AnimeScript 2D",
+  "description": "Convert pasted text, TXT, PDF, and DOCX documents into structured 2D shonen anime scene scripts with Gemini, play them live with voiceover, and export MP4 videos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

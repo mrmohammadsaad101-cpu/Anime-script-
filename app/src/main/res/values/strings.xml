@@ -1,0 +1,112 @@
+<resources>
+    <string name="app_name">AnimeScript 2D</string>
+    <string name="app_tagline">2D Shonen Anime Storyboard &amp; Stage</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Studio</string>
+    <string name="nav_scenes">Scenes</string>
+    <string name="nav_player">Player</string>
+    <string name="nav_assets">Assets</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Studio / Import -->
+    <string name="studio_projects_cd">Saved projects</string>
+    <string name="studio_import_file">Import File</string>
+    <string name="studio_paste">Paste</string>
+    <string name="studio_sample">Sample Anime Script</string>
+    <string name="studio_clear">Clear</string>
+    <string name="studio_source_title">Story &amp; Document Input</string>
+    <string name="studio_source_hint">Paste your story, dialogue, chapter, or script here—or import a .txt, .pdf, or .docx file to extract and edit text before generating anime scenes.</string>
+    <string name="studio_generate_cta">Generate Anime Scenes</string>
+    <string name="studio_cancel">Cancel</string>
+    <string name="studio_open_player">Watch Stage</string>
+    <string name="studio_open_scenes">Edit Scenes</string>
+    <string name="studio_open_settings">Open Settings</string>
+    <string name="studio_retry">Retry</string>
+    <string name="studio_new_project">New Project</string>
+    <string name="studio_saved_projects">Saved Projects</string>
+    <string name="studio_extracting_file">Extracting text on device…</string>
+    <string name="studio_supported_formats">Supports TXT, PDF, and DOCX</string>
+
+    <!-- Scenes / Editor -->
+    <string name="scenes_add">Add Scene</string>
+    <string name="scenes_play_all">Play All</string>
+    <string name="scenes_export_short">Export</string>
+    <string name="scenes_empty_title">No scenes yet</string>
+    <string name="scenes_empty_body">Generate a script from the Studio tab, tap Sample Anime Script, or add a blank scene to start directing.</string>
+    <string name="scenes_edit_title">Edit Scene</string>
+    <string name="scenes_episode_title">Episode Title</string>
+    <string name="scenes_scene_title">Scene Title</string>
+    <string name="scenes_duration">Duration</string>
+    <string name="scenes_background">Background</string>
+    <string name="scenes_camera_motion">Camera Motion</string>
+    <string name="scenes_speed_lines">Action Speed Lines</string>
+    <string name="scenes_characters">Cast &amp; Dialogue</string>
+    <string name="scenes_add_character">Add Character</string>
+    <string name="scenes_remove_character">Remove character</string>
+    <string name="scenes_dialogue_label">Dialogue Line</string>
+    <string name="scenes_save">Done</string>
+    <string name="scenes_move_up">Move scene up</string>
+    <string name="scenes_move_down">Move scene down</string>
+    <string name="scenes_delete">Delete scene</string>
+    <string name="scenes_edit">Edit scene</string>
+    <string name="scenes_preview">Preview scene</string>
+
+    <!-- Player & Export -->
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_prev">Previous scene</string>
+    <string name="player_next">Next scene</string>
+    <string name="player_replay">Replay scene</string>
+    <string name="player_mute">Mute voiceover</string>
+    <string name="player_unmute">Unmute voiceover</string>
+    <string name="player_fullscreen">Toggle fullscreen</string>
+    <string name="player_exit_fullscreen">Exit fullscreen</string>
+    <string name="player_empty_title">Stage Ready</string>
+    <string name="player_empty_body">Load the Sample Anime Script or generate scenes to launch live 2D playback and MP4 export.</string>
+    <string name="export_title">Export MP4 Video</string>
+    <string name="export_subtitle">Renders animation, camera motion, speed lines &amp; burned-in anime subtitles to Movies/AnimeScript2D/.</string>
+    <string name="export_cta">Export Video</string>
+    <string name="export_open">Open Video</string>
+    <string name="export_share">Share Video</string>
+    <string name="export_again">Export Again</string>
+
+    <!-- Assets -->
+    <string name="assets_tab_characters">Characters</string>
+    <string name="assets_tab_backgrounds">Backgrounds</string>
+    <string name="assets_tab_pack">Drop-In Pack</string>
+    <string name="assets_pick_image">Pick Image</string>
+    <string name="assets_reset">Reset</string>
+    <string name="assets_add_slot">Add Custom Character</string>
+    <string name="assets_search_characters">Search heroes, roles, or tags…</string>
+    <string name="assets_search_backgrounds">Search stages, moods, or tags…</string>
+    <string name="assets_clear_search">Clear search</string>
+    <string name="assets_reset_filters">Reset Filters</string>
+    <string name="assets_no_matches_title">No matching assets</string>
+    <string name="assets_no_matches_body">Try clearing your search text or selecting a different filter.</string>
+    <string name="assets_browse_all">Browse All</string>
+    <string name="assets_change">Change</string>
+    <string name="assets_select_character">Select Character</string>
+    <string name="assets_select_background">Select Background</string>
+    <string name="assets_close">Close</string>
+    <string name="assets_loaded_packs">Loaded Asset Packs</string>
+    <string name="assets_cache_title">Preview &amp; Image Cache</string>
+    <string name="assets_clear_cache">Clear Cache</string>
+    <string name="assets_pack_title">assets/anime_pack/ Manifest</string>
+    <string name="assets_pack_subtitle">Drop single or layered PNG files into app/src/main/assets/anime_pack/ or add modular expansion packs in packs/*.json. Missing files automatically fall back to the built-in shonen library.</string>
+
+    <!-- Settings -->
+    <string name="settings_api_title">Gemini API Key (On-Device)</string>
+    <string name="settings_api_subtitle">Encrypted locally using Android Keystore (AES-256-GCM) and excluded from cloud backups. Used only for direct Gemini API requests from this device.</string>
+    <string name="settings_api_hint">Enter your Gemini API key</string>
+    <string name="settings_save_key">Save Key</string>
+    <string name="settings_clear_key">Clear Key</string>
+    <string name="settings_toggle_visibility">Toggle API key visibility</string>
+    <string name="settings_model_title">Free-Tier Gemini Model</string>
+    <string name="settings_model_subtitle">Default is gemini-3.8-flash. Switch to Flash-Lite models if you encounter 429 rate limits on longer documents.</string>
+    <string name="settings_custom_model">Custom Model ID (Optional)</string>
+    <string name="settings_appearance_title">Appearance &amp; Playback</string>
+    <string name="settings_dark_mode">Studio Dark Theme</string>
+    <string name="settings_chunk_info">Long Document Chunking</string>
+    <string name="settings_about_title">About AnimeScript 2D</string>
+</resources>

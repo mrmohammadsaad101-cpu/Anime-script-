@@ -1,0 +1,115 @@
+{
+  "packId": "shonen_starter_v1",
+  "packName": "Shonen Starter Pack",
+  "version": "2.0.0",
+  "style": "strict_shonen_anime",
+  "includes": [
+    "packs/shonen_vanguard_pack.json"
+  ],
+  "characters": [
+    {
+      "id": "ren_kuroda",
+      "displayName": "Ren Kuroda",
+      "role": "Crimson Striker",
+      "archetype": "Striker",
+      "tags": ["hero", "protagonist", "scarf", "flame", "boy"],
+      "accentHex": "#FF3B4E",
+      "mode": "builtin",
+      "fallbackBuiltinId": "ren_kuroda",
+      "voicePitch": 1.02,
+      "voiceRate": 1.05
+    },
+    {
+      "id": "sora_takahashi",
+      "displayName": "Sora Takahashi",
+      "role": "Azure Strategist",
+      "archetype": "Rival",
+      "tags": ["rival", "cool", "silver", "ice", "trench"],
+      "accentHex": "#18E0FF",
+      "mode": "builtin",
+      "fallbackBuiltinId": "sora_takahashi",
+      "voicePitch": 0.90,
+      "voiceRate": 0.98
+    },
+    {
+      "id": "hana_mizuki",
+      "displayName": "Hana Mizuki",
+      "role": "Solar Duelist",
+      "archetype": "Striker",
+      "tags": ["heroine", "girl", "ponytail", "energetic", "ally"],
+      "accentHex": "#FFB800",
+      "mode": "builtin",
+      "fallbackBuiltinId": "hana_mizuki",
+      "voicePitch": 1.24,
+      "voiceRate": 1.08
+    },
+    {
+      "id": "kuro_vanguard",
+      "displayName": "Sensei Kuro",
+      "role": "Iron Mentor",
+      "archetype": "Mentor",
+      "tags": ["sensei", "master", "teacher", "scar", "cloak"],
+      "accentHex": "#8B5CF6",
+      "mode": "builtin",
+      "fallbackBuiltinId": "kuro_vanguard",
+      "voicePitch": 0.78,
+      "voiceRate": 0.92
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "rooftop_sunset",
+      "displayName": "Rooftop Sunset",
+      "mood": "dramatic",
+      "category": "Rooftop",
+      "tags": ["school", "sunset", "crimson", "city", "fence"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "rooftop_sunset"
+    },
+    {
+      "id": "dojo_arena",
+      "displayName": "Dojo Arena",
+      "mood": "training",
+      "category": "Dojo & Training",
+      "tags": ["dojo", "wood", "sparring", "indoor", "gold"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "dojo_arena"
+    },
+    {
+      "id": "cyber_alley",
+      "displayName": "Neo-Tokyo Night",
+      "mood": "night",
+      "category": "Urban",
+      "tags": ["city", "neon", "street", "cyber", "rain"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "cyber_alley"
+    },
+    {
+      "id": "storm_cliff",
+      "displayName": "Stormy Cliff",
+      "mood": "climax",
+      "category": "Nature & Sea",
+      "tags": ["cliff", "storm", "lightning", "mountain", "duel"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "storm_cliff"
+    },
+    {
+      "id": "academy_hallway",
+      "displayName": "Academy Hall",
+      "mood": "school",
+      "category": "Academy",
+      "tags": ["school", "corridor", "hallway", "day", "windows"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "academy_hallway"
+    },
+    {
+      "id": "moonlit_shrine",
+      "displayName": "Moonlit Shrine",
+      "mood": "mystic",
+      "category": "Shrine & Ruins",
+      "tags": ["shrine", "moon", "torii", "night", "temple"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "moonlit_shrine"
+    }
+  ]
+}

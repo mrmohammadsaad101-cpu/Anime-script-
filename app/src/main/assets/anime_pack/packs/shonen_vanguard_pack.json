@@ -1,0 +1,160 @@
+{
+  "packId": "shonen_vanguard_pack",
+  "packName": "Shonen Vanguard Expansion",
+  "version": "1.0.0",
+  "style": "strict_shonen_anime",
+  "characters": [
+    {
+      "id": "kenji_sato",
+      "displayName": "Kenji Sato",
+      "role": "Wandering Ronin",
+      "archetype": "Swordsman",
+      "tags": ["samurai", "katana", "blade", "topknot", "scar"],
+      "accentHex": "#14B8A6",
+      "mode": "builtin",
+      "fallbackBuiltinId": "kenji_sato",
+      "voicePitch": 0.88,
+      "voiceRate": 0.96
+    },
+    {
+      "id": "akira_fujimoto",
+      "displayName": "Akira Fujimoto",
+      "role": "Tempest Brawler",
+      "archetype": "Rival",
+      "tags": ["hotheaded", "rival", "fighter", "flame", "bandage"],
+      "accentHex": "#F97316",
+      "mode": "builtin",
+      "fallbackBuiltinId": "akira_fujimoto",
+      "voicePitch": 0.96,
+      "voiceRate": 1.09
+    },
+    {
+      "id": "mei_lin",
+      "displayName": "Mei Lin",
+      "role": "Jade Lotus Fist",
+      "archetype": "Martial Artist",
+      "tags": ["kungfu", "girl", "braid", "agile", "monk"],
+      "accentHex": "#10B981",
+      "mode": "builtin",
+      "fallbackBuiltinId": "mei_lin",
+      "voicePitch": 1.22,
+      "voiceRate": 1.04
+    },
+    {
+      "id": "tatsuya_goda",
+      "displayName": "Captain Tatsuya",
+      "role": "Vanguard Commander",
+      "archetype": "Captain",
+      "tags": ["captain", "leader", "eyepatch", "coat", "pirate", "general"],
+      "accentHex": "#DC2626",
+      "mode": "builtin",
+      "fallbackBuiltinId": "tatsuya_goda",
+      "voicePitch": 0.76,
+      "voiceRate": 0.92
+    },
+    {
+      "id": "yuki_shimizu",
+      "displayName": "Yuki Shimizu",
+      "role": "Frost Blade",
+      "archetype": "Swordsman",
+      "tags": ["ice", "calm", "girl", "katana", "noble"],
+      "accentHex": "#38BDF8",
+      "mode": "builtin",
+      "fallbackBuiltinId": "yuki_shimizu",
+      "voicePitch": 1.18,
+      "voiceRate": 0.95
+    },
+    {
+      "id": "reina_kaguya",
+      "displayName": "Reina Kaguya",
+      "role": "Scarlet Empress",
+      "archetype": "Captain",
+      "tags": ["captain", "queen", "girl", "fierce", "commander"],
+      "accentHex": "#E11D48",
+      "mode": "builtin",
+      "fallbackBuiltinId": "reina_kaguya",
+      "voicePitch": 1.10,
+      "voiceRate": 1.00
+    },
+    {
+      "id": "raiden_baku",
+      "displayName": "Raiden Baku",
+      "role": "Thunder Sovereign",
+      "archetype": "Captain",
+      "tags": ["lightning", "boss", "villain", "horns", "titan"],
+      "accentHex": "#22D3EE",
+      "mode": "builtin",
+      "fallbackBuiltinId": "raiden_baku",
+      "voicePitch": 0.72,
+      "voiceRate": 0.90
+    },
+    {
+      "id": "vex_kurogane",
+      "displayName": "Vex Kurogane",
+      "role": "Obsidian Tactician",
+      "archetype": "Tactician",
+      "tags": ["villain", "antagonist", "mastermind", "horns", "cyber"],
+      "accentHex": "#2DD4BF",
+      "mode": "builtin",
+      "fallbackBuiltinId": "vex_kurogane",
+      "voicePitch": 0.85,
+      "voiceRate": 0.95
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "tournament_stadium",
+      "displayName": "Grand Tournament Arena",
+      "mood": "action",
+      "category": "Arena",
+      "tags": ["stadium", "arena", "tournament", "ring", "colosseum", "crowd"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "tournament_stadium"
+    },
+    {
+      "id": "storm_sea_deck",
+      "displayName": "Storm-Tossed Ship Deck",
+      "mood": "action",
+      "category": "Nature & Sea",
+      "tags": ["ship", "sea", "ocean", "pirate", "boat", "deck", "waves"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "storm_sea_deck"
+    },
+    {
+      "id": "lantern_district",
+      "displayName": "Lantern Festival Street",
+      "mood": "festive",
+      "category": "Urban",
+      "tags": ["lantern", "festival", "market", "edo", "evening"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "lantern_district"
+    },
+    {
+      "id": "mountain_dojo",
+      "displayName": "Ancient Mountain Dojo",
+      "mood": "serene",
+      "category": "Dojo & Training",
+      "tags": ["mountain", "dojo", "autumn", "sunrise", "ancient"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "mountain_dojo"
+    },
+    {
+      "id": "eclipse_wasteland",
+      "displayName": "Eclipse Battleground",
+      "mood": "climax",
+      "category": "Arena",
+      "tags": ["eclipse", "wasteland", "desert", "canyon", "finale", "final"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "eclipse_wasteland"
+    },
+    {
+      "id": "volcanic_caldera",
+      "displayName": "Volcanic Caldera",
+      "mood": "climax",
+      "category": "Nature & Sea",
+      "tags": ["volcano", "lava", "fire", "magma", "crater", "boss"],
+      "mode": "builtin",
+      "fallbackBuiltinId": "volcanic_caldera"
+    }
+  ]
+}
