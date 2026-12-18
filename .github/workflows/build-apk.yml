@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Verify Android APK build
 
 on:
   push:
@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-debug-apk:
-    name: Build installable debug APK
+    name: Assemble debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -52,25 +52,3 @@ jobs:
 
       - name: Assemble APK
         run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Publish APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: AnimeScript2D-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Store APK in repository
-        run: |
-          mkdir -p artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk artifacts/AnimeScript2D-debug.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add artifacts/AnimeScript2D-debug.apk
-          if git diff --cached --quiet; then
-            echo "The APK is unchanged; no repository update is needed."
-          else
-            git commit -m "build: add AnimeScript 2D debug APK"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
