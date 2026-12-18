@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Locate and prepare Android SDK
         run: |
@@ -50,29 +51,7 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Assemble APK
-        run: |
-          set +e
-          ./gradlew --no-daemon --stacktrace assembleDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1
-          result=$?
-          set -e
-          cat "$RUNNER_TEMP/gradle-build.log"
-          exit "$result"
-
-      - name: Capture build diagnostics if build fails
-        if: failure()
-        run: |
-          if [[ -f "$RUNNER_TEMP/gradle-build.log" ]]; then
-            {
-              echo "# Android build diagnostics"
-              echo ""
-              tail -n 160 "$RUNNER_TEMP/gradle-build.log"
-            } > build-diagnostics.txt
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add build-diagnostics.txt
-            git commit -m "ci: capture Android build diagnostics"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
@@ -81,3 +60,17 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Store APK in repository
+        run: |
+          mkdir -p artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts/AnimeScript2D-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/AnimeScript2D-debug.apk
+          if git diff --cached --quiet; then
+            echo "The APK is unchanged; no repository update is needed."
+          else
+            git commit -m "build: add AnimeScript 2D debug APK"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
