@@ -17,6 +17,7 @@ import com.example.engine.AnimeAssetManager
 import com.example.engine.AnimePackLoader
 import com.example.engine.AnimeStageRenderer
 import com.example.engine.AnimeTtsController
+import com.example.engine.ShonenCharacterBlueprint
 import com.example.export.Mp4VideoExporter
 import com.example.model.AnimePackManifest
 import com.example.model.AnimeProject
@@ -33,6 +34,7 @@ import com.example.model.ExportConfig
 import com.example.model.ExportResolution
 import com.example.model.ExportState
 import com.example.model.GenerationState
+import com.example.model.GeminiModelOption
 import com.example.model.SceneCharacter
 import com.example.model.StagePosition
 import com.example.model.StarterCatalog
@@ -107,6 +109,16 @@ class AnimeStudioViewModel(
     private val _selectedSceneIndex = MutableStateFlow(0)
     val selectedSceneIndex: StateFlow<Int> = _selectedSceneIndex.asStateFlow()
 
+    private data class SceneHistory(
+        val undo: MutableList<List<AnimeScene>> = mutableListOf(),
+        val redo: MutableList<List<AnimeScene>> = mutableListOf()
+    )
+    private val sceneHistoryByProject = mutableMapOf<String, SceneHistory>()
+    private val _canUndoScenes = MutableStateFlow(false)
+    val canUndoScenes: StateFlow<Boolean> = _canUndoScenes.asStateFlow()
+    private val _canRedoScenes = MutableStateFlow(false)
+    val canRedoScenes: StateFlow<Boolean> = _canRedoScenes.asStateFlow()
+
     private val _exportConfig = MutableStateFlow(ExportConfig())
     val exportConfig: StateFlow<ExportConfig> = _exportConfig.asStateFlow()
 
@@ -116,6 +128,19 @@ class AnimeStudioViewModel(
 
     private val _snackbar = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbar: SharedFlow<String> = _snackbar.asSharedFlow()
+
+    private val _availableGeminiModels = MutableStateFlow<List<GeminiModelOption>>(emptyList())
+    val availableGeminiModels: StateFlow<List<GeminiModelOption>> = _availableGeminiModels.asStateFlow()
+
+    private val _isDiscoveringModels = MutableStateFlow(false)
+    val isDiscoveringModels: StateFlow<Boolean> = _isDiscoveringModels.asStateFlow()
+
+    private val _modelDiscoveryMessage = MutableStateFlow<String?>(null)
+    val modelDiscoveryMessage: StateFlow<String?> = _modelDiscoveryMessage.asStateFlow()
+
+    private var modelDiscoveryJob: Job? = null
+    private var modelDiscoveryGeneration = 0L
+    private var attemptedModelDiscovery = false
 
     init {
         viewModelScope.launch {
@@ -132,15 +157,30 @@ class AnimeStudioViewModel(
         viewModelScope.launch {
             settings.collect { s ->
                 ttsController.setMuted(s.ttsMuted)
+                if (!s.hasApiKey) {
+                    attemptedModelDiscovery = false
+                    modelDiscoveryGeneration++
+                    modelDiscoveryJob?.cancel()
+                    modelDiscoveryJob = null
+                    _isDiscoveringModels.value = false
+                    _availableGeminiModels.value = emptyList()
+                    _modelDiscoveryMessage.value = null
+                } else if (!attemptedModelDiscovery) {
+                    attemptedModelDiscovery = true
+                    refreshAvailableGeminiModels()
+                }
             }
         }
         viewModelScope.launch {
             activeProject.collect { proj ->
-                if (proj != null && proj.id != lastLoadedProjectIdForDraft) {
-                    lastLoadedProjectIdForDraft = proj.id
-                    _sourceTextDraft.value = proj.sourceText
-                    _sourceFileNameDraft.value = proj.sourceFileName
-                    _selectedSceneIndex.value = 0
+                if (proj != null) {
+                    syncSceneHistoryAvailability(proj.id)
+                    if (proj.id != lastLoadedProjectIdForDraft) {
+                        lastLoadedProjectIdForDraft = proj.id
+                        _sourceTextDraft.value = proj.sourceText
+                        _sourceFileNameDraft.value = proj.sourceFileName
+                        _selectedSceneIndex.value = 0
+                    }
                 }
             }
         }
@@ -365,6 +405,42 @@ class AnimeStudioViewModel(
         persistScenes(current, list)
     }
 
+    fun duplicateScene(index: Int) {
+        val current = activeProject.value ?: return
+        val original = current.scenes.getOrNull(index) ?: return
+        val duplicate = original.copy(
+            id = java.util.UUID.randomUUID().toString(),
+            sceneNumber = index + 2,
+            title = "${original.title} (Copy)"
+        )
+        val updated = current.scenes.toMutableList().apply { add(index + 1, duplicate) }
+            .mapIndexed { sceneIndex, item -> item.copy(sceneNumber = sceneIndex + 1) }
+        persistScenes(current, updated)
+        _selectedSceneIndex.value = index + 1
+    }
+
+    fun undoSceneChange() {
+        val current = activeProject.value ?: return
+        val history = sceneHistoryByProject[current.id] ?: return
+        if (history.undo.isEmpty()) return
+        val previous = history.undo.removeAt(history.undo.lastIndex)
+        history.redo.add(current.scenes)
+        persistSceneSnapshot(current, previous)
+        syncSceneHistoryAvailability(current.id)
+        _selectedSceneIndex.value = _selectedSceneIndex.value.coerceIn(0, (previous.size - 1).coerceAtLeast(0))
+    }
+
+    fun redoSceneChange() {
+        val current = activeProject.value ?: return
+        val history = sceneHistoryByProject[current.id] ?: return
+        if (history.redo.isEmpty()) return
+        val next = history.redo.removeAt(history.redo.lastIndex)
+        history.undo.add(current.scenes)
+        persistSceneSnapshot(current, next)
+        syncSceneHistoryAvailability(current.id)
+        _selectedSceneIndex.value = _selectedSceneIndex.value.coerceIn(0, (next.size - 1).coerceAtLeast(0))
+    }
+
     fun deleteScene(sceneId: String) {
         val current = activeProject.value ?: return
         val list = current.scenes.filterNot { it.id == sceneId }
@@ -386,9 +462,25 @@ class AnimeStudioViewModel(
     }
 
     private fun persistScenes(project: AnimeProject, scenes: List<AnimeScene>) {
+        if (project.scenes == scenes) return
+        val history = sceneHistoryByProject.getOrPut(project.id) { SceneHistory() }
+        history.undo.add(project.scenes)
+        if (history.undo.size > 30) history.undo.removeAt(0)
+        history.redo.clear()
+        syncSceneHistoryAvailability(project.id)
+        persistSceneSnapshot(project, scenes)
+    }
+
+    private fun persistSceneSnapshot(project: AnimeProject, scenes: List<AnimeScene>) {
         viewModelScope.launch {
             repository.saveProject(project.copy(scenes = scenes))
         }
+    }
+
+    private fun syncSceneHistoryAvailability(projectId: String) {
+        val history = sceneHistoryByProject[projectId]
+        _canUndoScenes.value = history?.undo?.isNotEmpty() == true
+        _canRedoScenes.value = history?.redo?.isNotEmpty() == true
     }
 
     fun pickCustomAsset(
@@ -409,11 +501,32 @@ class AnimeStudioViewModel(
         }
     }
 
-    fun addCustomCharacterSlot(name: String, accentHex: String) {
+    fun addCustomCharacterSlot(
+        name: String,
+        accentHex: String,
+        blueprint: ShonenCharacterBlueprint
+    ) {
         viewModelScope.launch {
-            repository.addCustomCharacterSlot(name, accentHex)
-                .onSuccess { emitMessage("Added custom slot \"$name\"") }
-                .onFailure { emitMessage("Could not create custom character slot") }
+            repository.addCustomCharacterSlot(name, accentHex, blueprint)
+                .onSuccess { emitMessage("Saved custom hero \"$name\"") }
+                .onFailure { emitMessage("Could not save custom character: ${it.localizedMessage ?: "unknown error"}") }
+        }
+    }
+
+    fun saveCustomCharacterBlueprint(
+        characterId: String,
+        name: String,
+        accentHex: String,
+        blueprint: ShonenCharacterBlueprint
+    ) {
+        viewModelScope.launch {
+            repository.saveCustomCharacterBlueprint(characterId, name, accentHex, blueprint)
+                .onSuccess {
+                    assetManager.clearCaches()
+                    _assetVersion.value = assetManager.version
+                    emitMessage("Saved parts for $name")
+                }
+                .onFailure { emitMessage("Could not update custom character: ${it.localizedMessage ?: "unknown error"}") }
         }
     }
 
@@ -439,6 +552,10 @@ class AnimeStudioViewModel(
             val ok = repository.saveApiKey(rawKey)
             if (ok) {
                 emitMessage(if (rawKey.isBlank()) "API key cleared" else "API key saved & encrypted on-device")
+                if (rawKey.isNotBlank()) {
+                    attemptedModelDiscovery = true
+                    refreshAvailableGeminiModels()
+                }
             } else {
                 emitMessage("Failed to encrypt API key on this device's Keystore")
             }
@@ -449,6 +566,34 @@ class AnimeStudioViewModel(
         viewModelScope.launch {
             repository.clearApiKey()
             emitMessage("API key removed")
+        }
+    }
+
+    fun refreshAvailableGeminiModels() {
+        modelDiscoveryJob?.cancel()
+        val requestGeneration = ++modelDiscoveryGeneration
+        _isDiscoveringModels.value = true
+        _modelDiscoveryMessage.value = "Checking the model catalog for this API key…"
+        modelDiscoveryJob = viewModelScope.launch {
+            try {
+                val result = repository.listAvailableGeminiModels()
+                result.onSuccess { models ->
+                    _availableGeminiModels.value = models
+                    _modelDiscoveryMessage.value = if (models.isEmpty()) {
+                        "The API returned no models with generateContent support for this key. You can still enter a supported model ID manually."
+                    } else {
+                        "${models.size} model(s) listed for generateContent. Quota, pricing, and regional access are set by your API project."
+                    }
+                }.onFailure { error ->
+                    _modelDiscoveryMessage.value = error.localizedMessage ?: "Could not refresh the model catalog."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                if (requestGeneration == modelDiscoveryGeneration) {
+                    _isDiscoveringModels.value = false
+                }
+            }
         }
     }
 
@@ -478,6 +623,10 @@ class AnimeStudioViewModel(
 
     fun setExportFps(fps: Int) {
         _exportConfig.update { it.copy(fps = fps.coerceIn(24, 30)) }
+    }
+
+    fun setExportDialogueAudio(enabled: Boolean) {
+        _exportConfig.update { it.copy(includeDialogueAudio = enabled) }
     }
 
     fun exportVideo() {

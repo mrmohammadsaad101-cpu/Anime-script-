@@ -68,6 +68,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,6 +88,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -560,9 +564,11 @@ fun PlayerScreen(
                 ExportVideoCard(
                     resolution = exportConfig.resolution,
                     fps = exportConfig.fps,
+                    includeDialogueAudio = exportConfig.includeDialogueAudio,
                     exportState = exportState,
                     onSelectResolution = viewModel::setExportResolution,
                     onSelectFps = viewModel::setExportFps,
+                    onToggleDialogueAudio = viewModel::setExportDialogueAudio,
                     onExport = { triggerExport() },
                     onCancel = viewModel::cancelExport,
                     onOpen = { uriStr ->
@@ -716,9 +722,11 @@ private fun FullscreenStageDialog(
 private fun ExportVideoCard(
     resolution: ExportResolution,
     fps: Int,
+    includeDialogueAudio: Boolean,
     exportState: ExportState,
     onSelectResolution: (ExportResolution) -> Unit,
     onSelectFps: (Int) -> Unit,
+    onToggleDialogueAudio: (Boolean) -> Unit,
     onExport: () -> Unit,
     onCancel: () -> Unit,
     onOpen: (String) -> Unit,
@@ -775,6 +783,32 @@ private fun ExportVideoCard(
                         label = { Text("${rate}fps") }
                     )
                 }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Include spoken dialogue", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Uses the system speech engine to synthesize scene dialogue (some engines may process text online). No music or ambience is added.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = includeDialogueAudio,
+                    onCheckedChange = onToggleDialogueAudio,
+                    enabled = !isExporting,
+                    modifier = Modifier
+                        .testTag("export_dialogue_audio_switch")
+                        .semantics {
+                            contentDescription = "Include synthesized spoken dialogue in the exported MP4"
+                            stateDescription = if (includeDialogueAudio) "On" else "Off"
+                        }
+                )
             }
 
             when (exportState) {

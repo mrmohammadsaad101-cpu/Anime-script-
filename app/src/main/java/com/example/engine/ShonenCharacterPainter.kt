@@ -56,23 +56,34 @@ class ShonenCharacterPainter {
             abs(sin(t * 11.5f)) * heightPx * 0.011f * (0.35f + mouthOpen * 0.65f)
         } else 0f
         val powerShakeX = if (action == CharacterAction.POWER_UP) sin(t * 48f) * heightPx * 0.007f else 0f
+        val jumpLift = when (action) {
+            CharacterAction.JUMP -> (0.04f + abs(sin(t * 8f)) * 0.055f) * heightPx
+            CharacterAction.FLY -> (0.025f + abs(sin(t * 3f)) * 0.022f) * heightPx
+            CharacterAction.LAND -> -abs(sin(t * 11f)) * heightPx * 0.015f
+            else -> 0f
+        }
 
         val leanDeg = when (action) {
-            CharacterAction.DASH -> 12.0f
-            CharacterAction.CLASH -> 6.5f
-            CharacterAction.POINT -> 4.0f
-            CharacterAction.DODGE -> -15.5f
+            CharacterAction.DASH, CharacterAction.THROW, CharacterAction.SWORD_DRAW -> 12.0f
+            CharacterAction.CLASH, CharacterAction.LAND -> 6.5f
+            CharacterAction.POINT, CharacterAction.POSE -> 4.0f
+            CharacterAction.DODGE, CharacterAction.SNEAK -> -15.5f
             CharacterAction.TALK -> if (isSpeaking) 1.8f else 0f
-            CharacterAction.POWER_UP -> -2.5f
-            CharacterAction.IDLE -> if (expression == CharacterExpression.EXHAUSTED) 3.5f else 0f
+            CharacterAction.POWER_UP, CharacterAction.CAST_SPELL -> -2.5f
+            CharacterAction.JUMP, CharacterAction.FLY, CharacterAction.CHEER -> -7.0f
+            CharacterAction.KNEEL -> 8.0f
+            CharacterAction.LAUGH -> 3.5f
+            CharacterAction.CRY -> 5.0f
+            CharacterAction.IDLE -> if (expression == CharacterExpression.EXHAUSTED || expression == CharacterExpression.SAD) 3.5f else 0f
+            else -> 0f
         }
-        val dodgeShiftX = if (action == CharacterAction.DODGE) -heightPx * 0.07f else 0f
+        val dodgeShiftX = if (action == CharacterAction.DODGE || action == CharacterAction.SNEAK) -heightPx * 0.07f else 0f
         val dir = if (facingRight) 1f else -1f
         val entrySlide = (1f - enterProgress) * heightPx * 0.14f * -dir
         val focusScale = if (isSpeaking) 1.04f else 0.965f
 
         canvas.save()
-        canvas.translate(anchorX + entrySlide + dodgeShiftX * dir + powerShakeX, anchorY - breath - talkBob + exhaustedSlouch)
+        canvas.translate(anchorX + entrySlide + dodgeShiftX * dir + powerShakeX, anchorY - breath - talkBob - jumpLift + exhaustedSlouch)
         canvas.scale(dir * focusScale, focusScale)
         canvas.rotate(leanDeg)
 
@@ -84,7 +95,7 @@ class ShonenCharacterPainter {
                 drawLayeredSprite(canvas, visual, heightPx, expression, action, mouthOpen, t)
             }
             is ResolvedCharacterVisual.Builtin -> {
-                val bp = ShonenCharacterCatalog.getBlueprint(visual.builtinId, visual.accentHex)
+                val bp = visual.blueprintOverride ?: ShonenCharacterCatalog.getBlueprint(visual.builtinId, visual.accentHex)
                 val p = bp.palette
                 when (action) {
                     CharacterAction.DASH -> {
@@ -97,6 +108,14 @@ class ShonenCharacterPainter {
                     CharacterAction.DODGE -> {
                         drawAfterimage(canvas, heightPx, p.aura, 0.12f, -0.02f, 80)
                         drawAfterimage(canvas, heightPx, p.aura, 0.22f, -0.03f, 42)
+                    }
+                    CharacterAction.CAST_SPELL, CharacterAction.HEAL -> drawActionAura(canvas, heightPx, p.aura, t, intense = action == CharacterAction.CAST_SPELL)
+                    CharacterAction.JUMP, CharacterAction.FLY -> drawAfterimage(canvas, heightPx, p.aura, -0.02f, 0.10f, 48)
+                    CharacterAction.LAND -> drawImpactEffect(canvas, heightPx, p.jacketTrim, t)
+                    CharacterAction.SPIN -> {
+                        strokePaint.color = Color.argb(170, Color.red(p.aura), Color.green(p.aura), Color.blue(p.aura))
+                        strokePaint.strokeWidth = heightPx * 0.008f
+                        canvas.drawArc(-heightPx * 0.35f, -heightPx * 0.85f, heightPx * 0.35f, -heightPx * 0.14f, -160f + sin(t * 6f) * 30f, 250f, false, strokePaint)
                     }
                     else -> {
                         if (isSpeaking && mouthOpen > 0.1f) {
@@ -244,7 +263,8 @@ class ShonenCharacterPainter {
         val thinInk = max(1.2f, u * 0.0052f)
         val windAmp = when (action) {
             CharacterAction.POWER_UP -> 0.048f
-            CharacterAction.DASH, CharacterAction.DODGE -> 0.036f
+            CharacterAction.DASH, CharacterAction.DODGE, CharacterAction.JUMP, CharacterAction.FLY, CharacterAction.SPIN -> 0.036f
+            CharacterAction.THROW, CharacterAction.SWORD_DRAW -> 0.029f
             else -> 0.014f
         }
         val wind = sin(t * (if (action == CharacterAction.POWER_UP) 9.5f else 4.2f)) * u * windAmp
@@ -351,7 +371,7 @@ class ShonenCharacterPainter {
         strokePaint.strokeWidth = thinInk * 0.95f
         canvas.drawLine(noseX + u * 0.001f, -u * 0.625f, noseX + u * 0.005f, -u * 0.604f, strokePaint)
 
-        // 9. Animated mouth (all 7 expressions)
+        // 9. Expression-specific mouth shapes and dialogue lip-sync
         drawAnimeMouth(canvas, u, chinShift, -u * 0.558f, expression, mouthOpen, inkW, thinInk)
 
         // 10. Expression blush / exhaustion scuff marks
@@ -386,7 +406,9 @@ class ShonenCharacterPainter {
         }
 
         // 11. Face accessories (scars, masks, glasses, etc. behind or over eyes)
-        if (bp.accessory != FaceAccessory.FOREHEAD_HEADBAND && bp.accessory != FaceAccessory.HORN_CREST) {
+        if (bp.accessory != FaceAccessory.FOREHEAD_HEADBAND && bp.accessory != FaceAccessory.HORN_CREST &&
+            bp.accessory != FaceAccessory.CROWN && bp.accessory != FaceAccessory.FLOWER_CLIP
+        ) {
             parts.drawFaceAccessory(canvas, u, headW, chinShift, eyeY, eyeSpacing, bp.accessory, p, inkW, thinInk, wind)
         }
 
@@ -394,7 +416,9 @@ class ShonenCharacterPainter {
         parts.drawFrontHair(canvas, u, bp.hair, p, inkW, wind)
 
         // 13. Headband / Horns drawn crisp above hair crown
-        if (bp.accessory == FaceAccessory.FOREHEAD_HEADBAND || bp.accessory == FaceAccessory.HORN_CREST) {
+        if (bp.accessory == FaceAccessory.FOREHEAD_HEADBAND || bp.accessory == FaceAccessory.HORN_CREST ||
+            bp.accessory == FaceAccessory.CROWN || bp.accessory == FaceAccessory.FLOWER_CLIP
+        ) {
             parts.drawFaceAccessory(canvas, u, headW, chinShift, eyeY, eyeSpacing, bp.accessory, p, inkW, thinInk, wind)
         }
 
@@ -416,6 +440,7 @@ class ShonenCharacterPainter {
             }
             else -> Unit
         }
+        drawActionPose(canvas, u, sw, p, inkW, thinInk, action, t, bp.weapon)
     }
 
     private fun drawAnimeEye(
@@ -435,13 +460,14 @@ class ShonenCharacterPainter {
         val eh = u * shape.heightFactor
         val outerSign = if (isLeft) -1f else 1f
 
-        if (blinking || expression == CharacterExpression.HAPPY) {
+        if (blinking || expression == CharacterExpression.HAPPY || expression == CharacterExpression.LAUGHING) {
             strokePaint.color = inkColor
             strokePaint.strokeWidth = inkW * 1.15f
             path.reset()
-            path.moveTo(cx - ew * 0.9f, cy + if (expression == CharacterExpression.HAPPY) u * 0.005f else 0f)
-            val ctrlY = if (expression == CharacterExpression.HAPPY) cy - eh * 0.95f else cy + eh * 0.45f
-            path.quadTo(cx, ctrlY, cx + ew * 0.9f, cy + if (expression == CharacterExpression.HAPPY) u * 0.005f else 0f)
+            val smilingEyes = expression == CharacterExpression.HAPPY || expression == CharacterExpression.LAUGHING
+            path.moveTo(cx - ew * 0.9f, cy + if (smilingEyes) u * 0.005f else 0f)
+            val ctrlY = if (smilingEyes) cy - eh * 0.95f else cy + eh * 0.45f
+            path.quadTo(cx, ctrlY, cx + ew * 0.9f, cy + if (smilingEyes) u * 0.005f else 0f)
             canvas.drawPath(path, strokePaint)
             return
         }
@@ -450,14 +476,25 @@ class ShonenCharacterPainter {
             CharacterExpression.ANGRY -> eh * 0.50f
             CharacterExpression.DETERMINED -> eh * 0.25f
             CharacterExpression.SMUG -> if (isLeft) eh * 0.38f else eh * 0.20f
-            CharacterExpression.EXHAUSTED -> -eh * 0.12f
-            CharacterExpression.SHOCKED -> -eh * 0.22f
+            CharacterExpression.EXHAUSTED, CharacterExpression.SLEEPY, CharacterExpression.BORED, CharacterExpression.SAD -> -eh * 0.12f
+            CharacterExpression.SHOCKED, CharacterExpression.FEARFUL, CharacterExpression.CURIOUS, CharacterExpression.LOVE_STRUCK -> -eh * 0.22f
+            CharacterExpression.CONFUSED, CharacterExpression.WORRIED -> -eh * 0.12f
+            CharacterExpression.DISGUSTED, CharacterExpression.EVIL_GRIN -> eh * 0.42f
+            CharacterExpression.EMBARRASSED, CharacterExpression.TEARY, CharacterExpression.PAINED -> eh * 0.08f
+            CharacterExpression.PROUD, CharacterExpression.RELIEVED -> -eh * 0.06f
+            CharacterExpression.LAUGHING -> eh * 0.02f
             else -> 0f
         }
         val heightMult = when (expression) {
             CharacterExpression.SHOCKED -> 1.25f
             CharacterExpression.SMUG -> 0.72f
-            CharacterExpression.EXHAUSTED -> 0.62f
+            CharacterExpression.EXHAUSTED, CharacterExpression.SLEEPY -> 0.62f
+            CharacterExpression.BORED -> 0.68f
+            CharacterExpression.SAD, CharacterExpression.TEARY, CharacterExpression.PAINED -> 0.78f
+            CharacterExpression.DISGUSTED -> 0.82f
+            CharacterExpression.EMBARRASSED, CharacterExpression.WORRIED -> 0.92f
+            CharacterExpression.FEARFUL, CharacterExpression.LOVE_STRUCK, CharacterExpression.CURIOUS -> 1.22f
+            CharacterExpression.CONFUSED -> 1.08f
             else -> 1.0f
         }
         val hNow = eh * heightMult
@@ -483,20 +520,32 @@ class ShonenCharacterPainter {
         val irisR = if (expression == CharacterExpression.SHOCKED) hNow * 0.46f else eh * 0.82f
         val irisX = cx + u * 0.004f
         val irisY = cy + hNow * 0.06f
-        fillPaint.shader = LinearGradient(irisX, irisY - irisR, irisX, irisY + irisR, p.eyeIrisTop, p.eyeIrisBottom, Shader.TileMode.CLAMP)
-        canvas.drawOval(irisX - irisR * 0.86f, irisY - irisR, irisX + irisR * 0.86f, irisY + irisR, fillPaint)
-        fillPaint.shader = null
+        if (expression == CharacterExpression.LOVE_STRUCK) {
+            fillPaint.color = p.eyeIrisTop
+            path.reset()
+            path.moveTo(irisX, irisY + irisR * 0.85f)
+            path.cubicTo(irisX - irisR * 1.45f, irisY - irisR * 0.02f, irisX - irisR * 0.75f, irisY - irisR * 1.05f, irisX, irisY - irisR * 0.40f)
+            path.cubicTo(irisX + irisR * 0.75f, irisY - irisR * 1.05f, irisX + irisR * 1.45f, irisY - irisR * 0.02f, irisX, irisY + irisR * 0.85f)
+            path.close()
+            canvas.drawPath(path, fillPaint)
+            fillPaint.color = Color.WHITE
+            canvas.drawCircle(irisX - irisR * 0.28f, irisY - irisR * 0.36f, irisR * 0.16f, fillPaint)
+        } else {
+            fillPaint.shader = LinearGradient(irisX, irisY - irisR, irisX, irisY + irisR, p.eyeIrisTop, p.eyeIrisBottom, Shader.TileMode.CLAMP)
+            canvas.drawOval(irisX - irisR * 0.86f, irisY - irisR, irisX + irisR * 0.86f, irisY + irisR, fillPaint)
+            fillPaint.shader = null
 
-        val pupilR = if (expression == CharacterExpression.SHOCKED) irisR * 0.34f else irisR * 0.46f
-        fillPaint.color = Color.parseColor("#0B0D14")
-        canvas.drawOval(irisX - pupilR * 0.78f, irisY - pupilR, irisX + pupilR * 0.78f, irisY + pupilR, fillPaint)
+            val pupilR = if (expression == CharacterExpression.SHOCKED || expression == CharacterExpression.FEARFUL) irisR * 0.34f else irisR * 0.46f
+            fillPaint.color = Color.parseColor("#0B0D14")
+            canvas.drawOval(irisX - pupilR * 0.78f, irisY - pupilR, irisX + pupilR * 0.78f, irisY + pupilR, fillPaint)
 
-        fillPaint.color = Color.argb(175, 255, 255, 255)
-        canvas.drawArc(irisX - irisR * 0.56f, irisY + irisR * 0.08f, irisX + irisR * 0.56f, irisY + irisR * 0.78f, 15f, 150f, false, fillPaint)
+            fillPaint.color = Color.argb(175, 255, 255, 255)
+            canvas.drawArc(irisX - irisR * 0.56f, irisY + irisR * 0.08f, irisX + irisR * 0.56f, irisY + irisR * 0.78f, 15f, 150f, false, fillPaint)
 
-        fillPaint.color = Color.WHITE
-        canvas.drawCircle(irisX + irisR * 0.38f, irisY - irisR * 0.36f, irisR * 0.28f, fillPaint)
-        canvas.drawCircle(irisX - irisR * 0.30f, irisY + irisR * 0.28f, irisR * 0.14f, fillPaint)
+            fillPaint.color = Color.WHITE
+            canvas.drawCircle(irisX + irisR * 0.38f, irisY - irisR * 0.36f, irisR * 0.28f, fillPaint)
+            canvas.drawCircle(irisX - irisR * 0.30f, irisY + irisR * 0.28f, irisR * 0.14f, fillPaint)
+        }
         canvas.restore()
 
         strokePaint.color = inkColor
@@ -536,7 +585,17 @@ class ShonenCharacterPainter {
                 CharacterExpression.SHOCKED -> Triple(-u * 0.022f, -u * 0.010f, -u * 0.028f)
                 CharacterExpression.HAPPY -> Triple(-u * 0.008f, -u * 0.002f, -u * 0.016f)
                 CharacterExpression.SMUG -> if (isLeft) Triple(u * 0.012f, -u * 0.004f, 0f) else Triple(-u * 0.004f, -u * 0.016f, -u * 0.024f)
-                CharacterExpression.EXHAUSTED -> Triple(-u * 0.010f, u * 0.014f, -u * 0.004f)
+                CharacterExpression.EXHAUSTED, CharacterExpression.SLEEPY, CharacterExpression.BORED -> Triple(-u * 0.010f, u * 0.014f, -u * 0.004f)
+                CharacterExpression.SAD, CharacterExpression.TEARY -> Triple(-u * 0.022f, u * 0.004f, -u * 0.016f)
+                CharacterExpression.FEARFUL, CharacterExpression.WORRIED -> Triple(-u * 0.020f, -u * 0.006f, -u * 0.025f)
+                CharacterExpression.CONFUSED -> if (isLeft) Triple(-u * 0.010f, u * 0.003f, -u * 0.02f) else Triple(u * 0.005f, -u * 0.012f, -u * 0.006f)
+                CharacterExpression.EMBARRASSED, CharacterExpression.LOVE_STRUCK -> Triple(-u * 0.016f, -u * 0.008f, -u * 0.022f)
+                CharacterExpression.PROUD, CharacterExpression.RELIEVED -> Triple(-u * 0.006f, -u * 0.015f, -u * 0.018f)
+                CharacterExpression.DISGUSTED -> Triple(u * 0.010f, -u * 0.017f, -u * 0.002f)
+                CharacterExpression.EVIL_GRIN -> if (isLeft) Triple(u * 0.018f, -u * 0.012f, u * 0.005f) else Triple(-u * 0.015f, -u * 0.020f, -u * 0.025f)
+                CharacterExpression.PAINED -> Triple(u * 0.018f, -u * 0.004f, -u * 0.010f)
+                CharacterExpression.LAUGHING -> Triple(-u * 0.012f, -u * 0.002f, -u * 0.018f)
+                CharacterExpression.CURIOUS -> if (isLeft) Triple(-u * 0.015f, -u * 0.004f, -u * 0.02f) else Triple(0f, u * 0.003f, -u * 0.008f)
                 CharacterExpression.NEUTRAL -> Triple(u * 0.003f, -u * 0.004f, -u * 0.008f)
             }
             path.reset()
@@ -544,7 +603,7 @@ class ShonenCharacterPainter {
             path.quadTo(cx, by + archDy, outerX, by + outerDy)
             canvas.drawPath(path, strokePaint)
         }
-        if (expression == CharacterExpression.ANGRY || expression == CharacterExpression.DETERMINED) {
+        if (expression == CharacterExpression.ANGRY || expression == CharacterExpression.DETERMINED || expression == CharacterExpression.DISGUSTED || expression == CharacterExpression.EVIL_GRIN) {
             strokePaint.strokeWidth = inkW * 0.52f
             strokePaint.color = Color.argb(175, Color.red(browColor), Color.green(browColor), Color.blue(browColor))
             canvas.drawLine(chinShift - u * 0.007f, by + u * 0.014f, chinShift - u * 0.005f, by + u * 0.030f, strokePaint)
@@ -568,7 +627,7 @@ class ShonenCharacterPainter {
             strokePaint.strokeWidth = inkW * 0.78f
             path.reset()
             when (expression) {
-                CharacterExpression.HAPPY -> {
+                CharacterExpression.HAPPY, CharacterExpression.RELIEVED, CharacterExpression.PROUD, CharacterExpression.LOVE_STRUCK -> {
                     path.moveTo(cx - mw * 0.9f, cy - u * 0.004f)
                     path.quadTo(cx, cy + u * 0.018f, cx + mw * 0.95f, cy - u * 0.006f)
                 }
@@ -576,7 +635,7 @@ class ShonenCharacterPainter {
                     path.moveTo(cx - mw * 0.75f, cy + u * 0.002f)
                     path.quadTo(cx + mw * 0.2f, cy + u * 0.006f, cx + mw * 0.88f, cy - u * 0.008f)
                 }
-                CharacterExpression.SMUG -> {
+                CharacterExpression.SMUG, CharacterExpression.EVIL_GRIN -> {
                     // Cocky high-curved crooked rival smirk
                     path.moveTo(cx - mw * 0.55f, cy + u * 0.006f)
                     path.quadTo(cx + mw * 0.35f, cy + u * 0.008f, cx + mw * 1.15f, cy - u * 0.016f)
@@ -585,13 +644,39 @@ class ShonenCharacterPainter {
                     path.moveTo(cx - mw * 0.85f, cy + u * 0.008f)
                     path.quadTo(cx, cy - u * 0.009f, cx + mw * 0.85f, cy + u * 0.008f)
                 }
-                CharacterExpression.SHOCKED, CharacterExpression.EXHAUSTED -> {
+                CharacterExpression.SHOCKED, CharacterExpression.EXHAUSTED, CharacterExpression.FEARFUL,
+                CharacterExpression.SLEEPY, CharacterExpression.CURIOUS, CharacterExpression.PAINED -> {
                     fillPaint.color = Color.parseColor("#5C1624")
-                    val rx = if (expression == CharacterExpression.EXHAUSTED) mw * 0.58f else mw * 0.42f
-                    val ry = if (expression == CharacterExpression.EXHAUSTED) u * 0.010f else u * 0.013f
+                    val rx = if (expression == CharacterExpression.EXHAUSTED || expression == CharacterExpression.SLEEPY) mw * 0.58f else mw * 0.42f
+                    val ry = if (expression == CharacterExpression.EXHAUSTED || expression == CharacterExpression.SLEEPY) u * 0.010f else u * 0.013f
                     canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, fillPaint)
                     canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, strokePaint)
                     return
+                }
+                CharacterExpression.SAD, CharacterExpression.TEARY -> {
+                    path.moveTo(cx - mw * 0.85f, cy + u * 0.008f)
+                    path.quadTo(cx, cy - u * 0.015f, cx + mw * 0.85f, cy + u * 0.008f)
+                }
+                CharacterExpression.WORRIED, CharacterExpression.EMBARRASSED -> {
+                    path.moveTo(cx - mw * 0.8f, cy + u * 0.004f)
+                    path.quadTo(cx, cy - u * 0.010f, cx + mw * 0.8f, cy + u * 0.004f)
+                }
+                CharacterExpression.CONFUSED -> {
+                    path.moveTo(cx - mw * 0.75f, cy + u * 0.002f)
+                    path.cubicTo(cx - mw * 0.2f, cy - u * 0.014f, cx + mw * 0.2f, cy + u * 0.014f, cx + mw * 0.75f, cy - u * 0.003f)
+                }
+                CharacterExpression.BORED -> {
+                    path.moveTo(cx - mw * 0.8f, cy + u * 0.004f)
+                    path.lineTo(cx + mw * 0.8f, cy + u * 0.004f)
+                }
+                CharacterExpression.DISGUSTED -> {
+                    path.moveTo(cx - mw * 0.8f, cy + u * 0.005f)
+                    path.quadTo(cx - mw * 0.15f, cy - u * 0.004f, cx + mw * 0.12f, cy + u * 0.009f)
+                    path.quadTo(cx + mw * 0.65f, cy + u * 0.020f, cx + mw * 0.85f, cy - u * 0.002f)
+                }
+                CharacterExpression.LAUGHING -> {
+                    path.moveTo(cx - mw, cy - u * 0.004f)
+                    path.quadTo(cx, cy + u * 0.03f, cx + mw, cy - u * 0.004f)
                 }
                 CharacterExpression.NEUTRAL -> {
                     path.moveTo(cx - mw * 0.65f, cy)
@@ -676,6 +761,211 @@ class ShonenCharacterPainter {
         canvas.drawCircle(sw * 0.85f, -u * 0.18f + lift, u * 0.042f, strokePaint)
     }
 
+    private fun drawActionPose(
+        canvas: Canvas,
+        u: Float,
+        sw: Float,
+        p: ShonenCharacterPalette,
+        inkW: Float,
+        thinInk: Float,
+        action: CharacterAction,
+        t: Float,
+        weapon: WeaponProp
+    ) {
+        fun arm(side: Float, elbowX: Float, elbowY: Float, handX: Float, handY: Float, openHand: Boolean = false) {
+            drawPosedArm(canvas, u, p, inkW, thinInk, side * sw * 0.72f, -u * 0.34f,
+                elbowX, elbowY, handX, handY + sin(t * 6f) * u * 0.004f, openHand)
+        }
+        when (action) {
+            CharacterAction.WAVE -> {
+                arm(1f, sw * 0.91f, -u * 0.50f, sw + u * 0.13f, -u * 0.67f, openHand = true)
+                strokePaint.color = p.jacketTrim
+                strokePaint.strokeWidth = thinInk * 1.2f
+                canvas.drawArc(sw + u * 0.10f, -u * 0.77f, sw + u * 0.24f, -u * 0.62f, -50f + sin(t * 9f) * 12f, 95f, false, strokePaint)
+            }
+            CharacterAction.CHEER -> {
+                arm(-1f, -sw * 0.90f, -u * 0.54f, -sw - u * 0.08f, -u * 0.68f, true)
+                arm(1f, sw * 0.90f, -u * 0.54f, sw + u * 0.08f, -u * 0.68f, true)
+            }
+            CharacterAction.THINK -> {
+                arm(1f, sw * 0.92f, -u * 0.46f, u * 0.075f, -u * 0.56f, true)
+                fillPaint.color = Color.argb(220, 255, 255, 255)
+                canvas.drawCircle(sw + u * 0.13f, -u * 0.72f, u * 0.014f, fillPaint)
+                canvas.drawCircle(sw + u * 0.18f, -u * 0.77f, u * 0.021f, fillPaint)
+            }
+            CharacterAction.CROSS_ARMS -> {
+                arm(-1f, -u * 0.05f, -u * 0.25f, sw * 0.70f, -u * 0.13f)
+                arm(1f, u * 0.04f, -u * 0.32f, -sw * 0.70f, -u * 0.21f)
+            }
+            CharacterAction.LAUGH -> {
+                arm(1f, sw * 0.95f, -u * 0.48f, u * 0.09f, -u * 0.53f)
+                strokePaint.color = p.jacketTrim
+                strokePaint.strokeWidth = thinInk
+                canvas.drawArc(-u * 0.34f, -u * 0.94f, u * 0.34f, -u * 0.27f, 215f, 65f, false, strokePaint)
+            }
+            CharacterAction.CRY -> {
+                arm(1f, sw * 0.95f, -u * 0.50f, u * 0.13f, -u * 0.67f, true)
+                fillPaint.color = Color.parseColor("#7DD3FC")
+                canvas.drawOval(u * 0.10f, -u * 0.62f, u * 0.12f, -u * 0.56f, fillPaint)
+            }
+            CharacterAction.FACEPALM -> arm(1f, sw * 0.98f, -u * 0.52f, u * 0.02f, -u * 0.73f, true)
+            CharacterAction.SALUTE -> {
+                arm(1f, sw * 0.92f, -u * 0.52f, u * 0.16f, -u * 0.76f, true)
+                strokePaint.color = p.jacketTrim
+                strokePaint.strokeWidth = thinInk
+                canvas.drawLine(u * 0.12f, -u * 0.755f, u * 0.21f, -u * 0.755f, strokePaint)
+            }
+            CharacterAction.KNEEL -> {
+                arm(-1f, -sw * 0.80f, -u * 0.14f, -sw * 0.40f, u * 0.03f)
+                arm(1f, sw * 0.75f, -u * 0.18f, sw * 0.56f, -u * 0.04f)
+            }
+            CharacterAction.SWORD_DRAW -> {
+                arm(1f, sw * 0.95f, -u * 0.48f, sw + u * 0.19f, -u * 0.61f)
+                parts.drawClashWeapon(canvas, u, sw, weapon, p, inkW, t)
+                strokePaint.color = Color.argb(210, 255, 255, 255)
+                strokePaint.strokeWidth = thinInk * 1.2f
+                canvas.drawArc(-u * 0.16f, -u * 0.94f, u * 0.39f, -u * 0.35f, -70f, 100f, false, strokePaint)
+            }
+            CharacterAction.SPIN -> {
+                arm(-1f, -sw - u * 0.10f, -u * 0.42f, -sw - u * 0.21f, -u * 0.33f, true)
+                arm(1f, sw + u * 0.10f, -u * 0.42f, sw + u * 0.21f, -u * 0.33f, true)
+            }
+            CharacterAction.JUMP -> {
+                arm(-1f, -sw * 0.95f, -u * 0.52f, -sw - u * 0.06f, -u * 0.67f, true)
+                arm(1f, sw * 0.95f, -u * 0.52f, sw + u * 0.06f, -u * 0.67f, true)
+            }
+            CharacterAction.LAND -> {
+                arm(-1f, -sw * 0.84f, -u * 0.17f, -sw - u * 0.07f, -u * 0.02f)
+                arm(1f, sw * 0.84f, -u * 0.17f, sw + u * 0.07f, -u * 0.02f)
+                strokePaint.color = p.jacketTrim
+                strokePaint.strokeWidth = thinInk * 1.5f
+                canvas.drawLine(-u * 0.31f, u * 0.015f, -u * 0.42f, u * 0.04f, strokePaint)
+                canvas.drawLine(u * 0.31f, u * 0.015f, u * 0.42f, u * 0.04f, strokePaint)
+            }
+            CharacterAction.BLOCK -> {
+                arm(1f, sw + u * 0.05f, -u * 0.48f, u * 0.12f, -u * 0.67f)
+                arm(-1f, -sw * 0.93f, -u * 0.48f, -sw * 0.62f, -u * 0.33f)
+                fillPaint.color = Color.argb(85, Color.red(p.aura), Color.green(p.aura), Color.blue(p.aura))
+                rect.set(-u * 0.05f, -u * 0.79f, u * 0.25f, -u * 0.50f)
+                canvas.drawRoundRect(rect, u * 0.06f, u * 0.06f, fillPaint)
+                strokePaint.color = p.aura
+                strokePaint.strokeWidth = thinInk
+                canvas.drawRoundRect(rect, u * 0.06f, u * 0.06f, strokePaint)
+            }
+            CharacterAction.CAST_SPELL -> {
+                arm(1f, sw + u * 0.09f, -u * 0.48f, sw + u * 0.25f, -u * 0.57f, true)
+                fillPaint.shader = RadialGradient(sw + u * 0.29f, -u * 0.59f, u * 0.10f,
+                    intArrayOf(Color.WHITE, p.aura, Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                canvas.drawCircle(sw + u * 0.29f, -u * 0.59f, u * 0.10f, fillPaint)
+                fillPaint.shader = null
+                strokePaint.color = Color.WHITE
+                strokePaint.strokeWidth = thinInk
+                for (i in 0..3) {
+                    val a = i * (Math.PI / 2.0) + t
+                    val x = sw + u * 0.29f + kotlin.math.cos(a).toFloat() * u * 0.13f
+                    val y = -u * 0.59f + kotlin.math.sin(a).toFloat() * u * 0.13f
+                    canvas.drawCircle(x, y, u * 0.008f, fillPaint.apply { color = p.jacketTrim })
+                }
+            }
+            CharacterAction.HEAL -> {
+                arm(1f, sw * 0.90f, -u * 0.50f, u * 0.08f, -u * 0.33f, true)
+                strokePaint.color = Color.argb(210, 172, 255, 205)
+                strokePaint.strokeWidth = thinInk * 1.3f
+                canvas.drawCircle(0f, -u * 0.27f, u * 0.12f, strokePaint)
+                canvas.drawLine(-u * 0.045f, -u * 0.27f, u * 0.045f, -u * 0.27f, strokePaint)
+                canvas.drawLine(0f, -u * 0.315f, 0f, -u * 0.225f, strokePaint)
+            }
+            CharacterAction.THROW -> {
+                arm(1f, sw * 0.98f, -u * 0.55f, sw + u * 0.27f, -u * 0.42f, true)
+                strokePaint.color = p.jacketTrim
+                strokePaint.strokeWidth = thinInk * 1.2f
+                canvas.drawArc(sw + u * 0.17f, -u * 0.57f, sw + u * 0.47f, -u * 0.28f, 190f, 150f, false, strokePaint)
+            }
+            CharacterAction.FLY -> {
+                arm(-1f, -sw - u * 0.12f, -u * 0.40f, -sw - u * 0.24f, -u * 0.27f, true)
+                arm(1f, sw + u * 0.12f, -u * 0.40f, sw + u * 0.24f, -u * 0.27f, true)
+            }
+            CharacterAction.SNEAK -> {
+                arm(-1f, -sw * 0.95f, -u * 0.27f, -u * 0.13f, -u * 0.19f)
+                arm(1f, sw * 0.95f, -u * 0.27f, u * 0.13f, -u * 0.19f)
+            }
+            CharacterAction.POSE -> {
+                arm(1f, sw + u * 0.09f, -u * 0.52f, sw + u * 0.05f, -u * 0.65f)
+                strokePaint.color = p.jacketTrim
+                strokePaint.strokeWidth = inkW * 0.85f
+                canvas.drawCircle(sw + u * 0.13f, -u * 0.48f, u * 0.045f, strokePaint)
+            }
+            CharacterAction.SHRUG -> {
+                arm(-1f, -sw - u * 0.03f, -u * 0.49f, -sw - u * 0.13f, -u * 0.49f, true)
+                arm(1f, sw + u * 0.03f, -u * 0.49f, sw + u * 0.13f, -u * 0.49f, true)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun drawPosedArm(
+        canvas: Canvas,
+        u: Float,
+        p: ShonenCharacterPalette,
+        inkW: Float,
+        thinInk: Float,
+        sx: Float,
+        sy: Float,
+        ex: Float,
+        ey: Float,
+        hx: Float,
+        hy: Float,
+        openHand: Boolean
+    ) {
+        fun segment(ax: Float, ay: Float, bx: Float, by: Float, width: Float) {
+            val dx = bx - ax
+            val dy = by - ay
+            val length = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+            val nx = -dy / length * width * 0.5f
+            val ny = dx / length * width * 0.5f
+            path.reset()
+            path.moveTo(ax + nx, ay + ny)
+            path.lineTo(bx + nx * 0.72f, by + ny * 0.72f)
+            path.lineTo(bx - nx * 0.72f, by - ny * 0.72f)
+            path.lineTo(ax - nx, ay - ny)
+            path.close()
+            fillPaint.color = p.jacket
+            canvas.drawPath(path, fillPaint)
+            strokePaint.color = inkColor
+            strokePaint.strokeWidth = inkW * 0.78f
+            canvas.drawPath(path, strokePaint)
+        }
+        fillPaint.shader = null
+        segment(sx, sy, ex, ey, u * 0.073f)
+        segment(ex, ey, hx, hy, u * 0.058f)
+        strokePaint.color = p.jacketTrim
+        strokePaint.strokeWidth = thinInk * 1.2f
+        canvas.drawLine(hx - u * 0.023f, hy - u * 0.018f, hx + u * 0.023f, hy + u * 0.018f, strokePaint)
+        fillPaint.color = p.skin
+        canvas.drawCircle(hx, hy, u * 0.034f, fillPaint)
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = thinInk * 0.9f
+        canvas.drawCircle(hx, hy, u * 0.034f, strokePaint)
+        if (openHand) {
+            strokePaint.color = inkColor
+            strokePaint.strokeWidth = thinInk * 0.7f
+            for (i in -1..1) {
+                canvas.drawLine(hx + i * u * 0.011f, hy - u * 0.020f, hx + i * u * 0.015f, hy - u * 0.060f, strokePaint)
+            }
+        }
+    }
+
+    private fun drawImpactEffect(canvas: Canvas, u: Float, color: Int, t: Float) {
+        val pulse = 1f + abs(sin(t * 15f)) * 0.08f
+        strokePaint.color = Color.argb(210, Color.red(color), Color.green(color), Color.blue(color))
+        strokePaint.strokeWidth = u * 0.009f
+        canvas.drawOval(-u * 0.43f * pulse, -u * 0.20f, u * 0.43f * pulse, u * 0.04f, strokePaint)
+        for (side in floatArrayOf(-1f, 1f)) {
+            canvas.drawLine(side * u * 0.18f, -u * 0.04f, side * u * 0.34f, -u * 0.14f, strokePaint)
+            canvas.drawLine(side * u * 0.28f, -u * 0.01f, side * u * 0.44f, -u * 0.05f, strokePaint)
+        }
+    }
+
     private fun drawExpressionVfx(canvas: Canvas, u: Float, headW: Float, expression: CharacterExpression, thinInk: Float) {
         if (expression == CharacterExpression.ANGRY) {
             val vx = headW * 0.72f
@@ -687,13 +977,46 @@ class ShonenCharacterPainter {
             canvas.drawArc(vx + r * 0.1f, vy - r * 1.4f, vx + r * 1.4f, vy - r * 0.1f, 90f, 90f, false, strokePaint)
             canvas.drawArc(vx - r * 1.4f, vy + r * 0.1f, vx - r * 0.1f, vy + r * 1.4f, 270f, 90f, false, strokePaint)
             canvas.drawArc(vx + r * 0.1f, vy + r * 0.1f, vx + r * 1.4f, vy + r * 1.4f, 180f, 90f, false, strokePaint)
-        } else if (expression == CharacterExpression.SHOCKED) {
+        } else if (expression == CharacterExpression.SHOCKED || expression == CharacterExpression.FEARFUL) {
             val sx = headW * 0.98f
             val sy = -u * 0.79f
             strokePaint.color = Color.WHITE
             strokePaint.strokeWidth = thinInk * 1.5f
             canvas.drawLine(sx, sy, sx + u * 0.032f, sy - u * 0.036f, strokePaint)
             canvas.drawLine(sx + u * 0.012f, sy + u * 0.022f, sx + u * 0.048f, sy + u * 0.010f, strokePaint)
+        }
+        if (expression == CharacterExpression.LOVE_STRUCK) {
+            fillPaint.color = Color.parseColor("#FF5B8A")
+            for (side in floatArrayOf(-1f, 1f)) {
+                val hx = side * headW * 0.82f
+                val hy = -u * 0.79f + sin(hx * 40f) * u * 0.008f
+                path.reset()
+                path.moveTo(hx, hy + u * 0.026f)
+                path.cubicTo(hx - u * 0.055f, hy - u * 0.012f, hx - u * 0.030f, hy - u * 0.045f, hx, hy - u * 0.018f)
+                path.cubicTo(hx + u * 0.030f, hy - u * 0.045f, hx + u * 0.055f, hy - u * 0.012f, hx, hy + u * 0.026f)
+                path.close()
+                canvas.drawPath(path, fillPaint)
+            }
+        } else if (expression == CharacterExpression.EMBARRASSED) {
+            strokePaint.color = Color.argb(180, 255, 95, 135)
+            strokePaint.strokeWidth = thinInk * 1.25f
+            for (side in floatArrayOf(-1f, 1f)) {
+                val x = side * headW * 0.72f
+                canvas.drawLine(x - u * 0.018f, -u * 0.60f, x + u * 0.018f, -u * 0.59f, strokePaint)
+                canvas.drawLine(x - u * 0.015f, -u * 0.585f, x + u * 0.020f, -u * 0.578f, strokePaint)
+            }
+        } else if (expression == CharacterExpression.TEARY || expression == CharacterExpression.SAD) {
+            fillPaint.color = Color.parseColor("#7DD3FC")
+            val dropX = headW * 0.75f
+            val dropY = -u * 0.63f
+            canvas.drawOval(dropX - u * 0.012f, dropY, dropX + u * 0.006f, dropY + u * 0.050f, fillPaint)
+            fillPaint.color = Color.argb(160, 255, 255, 255)
+            canvas.drawCircle(dropX - u * 0.005f, dropY + u * 0.012f, u * 0.003f, fillPaint)
+        } else if (expression == CharacterExpression.CONFUSED) {
+            fillPaint.color = Color.WHITE
+            fillPaint.textSize = u * 0.075f
+            fillPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            canvas.drawText("?", headW * 0.85f, -u * 0.75f, fillPaint)
         }
     }
 }

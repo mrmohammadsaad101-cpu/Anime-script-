@@ -65,7 +65,7 @@
     <string name="player_empty_title">Stage Ready</string>
     <string name="player_empty_body">Load the Sample Anime Script or generate scenes to launch live 2D playback and MP4 export.</string>
     <string name="export_title">Export MP4 Video</string>
-    <string name="export_subtitle">Renders animation, camera motion, speed lines &amp; burned-in anime subtitles to Movies/AnimeScript2D/.</string>
+    <string name="export_subtitle">Renders the storyboard as H.264 MP4, with optional synthesized dialogue audio, to Movies/AnimeScript2D/.</string>
     <string name="export_cta">Export Video</string>
     <string name="export_open">Open Video</string>
     <string name="export_share">Share Video</string>
@@ -102,8 +102,8 @@
     <string name="settings_save_key">Save Key</string>
     <string name="settings_clear_key">Clear Key</string>
     <string name="settings_toggle_visibility">Toggle API key visibility</string>
-    <string name="settings_model_title">Free-Tier Gemini Model</string>
-    <string name="settings_model_subtitle">Default is gemini-3.8-flash. Switch to Flash-Lite models if you encounter 429 rate limits on longer documents.</string>
+    <string name="settings_model_title">Gemini models for this API key</string>
+    <string name="settings_model_subtitle">Check the live model catalog for models the API reports as supporting generateContent. This does not guarantee quota, price, or regional availability.</string>
     <string name="settings_custom_model">Custom Model ID (Optional)</string>
     <string name="settings_appearance_title">Appearance &amp; Playback</string>
     <string name="settings_dark_mode">Studio Dark Theme</string>

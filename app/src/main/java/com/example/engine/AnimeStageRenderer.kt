@@ -283,7 +283,8 @@ class AnimeStageRenderer(context: Context) {
         height: Float,
         characterId: String,
         assetManager: AnimeAssetManager,
-        accentHex: String
+        accentHex: String,
+        blueprint: ShonenCharacterBlueprint? = null
     ) {
         val accent = runCatching { Color.parseColor(accentHex) }.getOrDefault(Color.parseColor("#FF3B4E"))
         fillPaint.shader = LinearGradient(
@@ -305,7 +306,14 @@ class AnimeStageRenderer(context: Context) {
         path.close()
         canvas.drawPath(path, fillPaint)
 
-        val visual = assetManager.resolveCharacter(characterId)
+        val visual = blueprint?.let {
+            ResolvedCharacterVisual.Builtin(
+                builtinId = com.example.model.StarterCatalog.CHAR_REN,
+                isFallback = false,
+                accentHex = accentHex,
+                blueprintOverride = it
+            )
+        } ?: assetManager.resolveCharacter(characterId)
         characterPainter.drawCharacter(
             canvas = canvas,
             visual = visual,

@@ -50,7 +50,12 @@ sealed interface ResolvedCharacterVisual {
         val prop: Bitmap?
     ) : ResolvedCharacterVisual
 
-    data class Builtin(val builtinId: String, val isFallback: Boolean, val accentHex: String) : ResolvedCharacterVisual
+    data class Builtin(
+        val builtinId: String,
+        val isFallback: Boolean,
+        val accentHex: String,
+        val blueprintOverride: ShonenCharacterBlueprint? = null
+    ) : ResolvedCharacterVisual
 }
 
 sealed interface ResolvedBackgroundVisual {
@@ -157,6 +162,9 @@ class AnimeAssetManager(
                     )
                 }
             }
+            if (def.isCustomSlot && CharacterBlueprintCodec.decode(override?.blueprintJson) != null) {
+                return@map CharacterAssetStatus(def, AssetSource.CUSTOM)
+            }
             when (def.mode) {
                 AssetMode.BUILTIN -> CharacterAssetStatus(def, AssetSource.STARTER)
                 AssetMode.SINGLE -> {
@@ -253,6 +261,18 @@ class AnimeAssetManager(
             val bmp = loadFileBitmap(override.filePath, maxDim = 1024)
             if (bmp != null) return ResolvedCharacterVisual.SingleBitmap(bmp, AssetSource.CUSTOM)
             return ResolvedCharacterVisual.Builtin(def.fallbackBuiltinId, isFallback = true, accentHex = def.accentHex)
+        }
+
+        val savedBlueprint = if (def.isCustomSlot) {
+            CharacterBlueprintCodec.decode(override?.blueprintJson)
+        } else null
+        if (savedBlueprint != null) {
+            return ResolvedCharacterVisual.Builtin(
+                def.fallbackBuiltinId,
+                isFallback = false,
+                accentHex = def.accentHex,
+                blueprintOverride = savedBlueprint
+            )
         }
 
         // 2. Drop-in project pack
@@ -504,6 +524,9 @@ class AnimeAssetManager(
         publishCacheStats()
         runCatching { File(filePath).delete() }
     }
+
+    fun getCharacterBlueprint(characterId: String): ShonenCharacterBlueprint? =
+        CharacterBlueprintCodec.decode(customOverrides[assetKey(AssetKind.CHARACTER, characterId)]?.blueprintJson)
 
     fun getCharacterDefinition(characterId: String): CharacterDefinition {
         manifestCharById[characterId]?.let { return it }

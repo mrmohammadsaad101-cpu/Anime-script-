@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "projects")
@@ -31,7 +33,8 @@ data class CustomAssetEntity(
     val accentHex: String?,
     val filePath: String,
     val isCustomSlot: Boolean,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val blueprintJson: String? = null
 )
 
 @Dao
@@ -69,7 +72,7 @@ interface CustomAssetDao {
 
 @Database(
     entities = [ProjectEntity::class, CustomAssetEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -77,6 +80,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun customAssetDao(): CustomAssetDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE custom_assets ADD COLUMN blueprintJson TEXT")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -86,7 +95,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "animescript2d.db"
-                ).fallbackToDestructiveMigration(dropAllTables = true)
+                ).addMigrations(MIGRATION_1_2)
                     .build()
                     .also { INSTANCE = it }
             }

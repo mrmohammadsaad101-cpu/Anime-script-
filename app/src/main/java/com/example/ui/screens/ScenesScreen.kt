@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.PlayArrow
@@ -86,6 +87,8 @@ fun ScenesScreen(
     val assetVersion by viewModel.assetVersion.collectAsStateWithLifecycle()
     val characters by viewModel.characterStatuses.collectAsStateWithLifecycle()
     val backgrounds by viewModel.backgroundStatuses.collectAsStateWithLifecycle()
+    val canUndoScenes by viewModel.canUndoScenes.collectAsStateWithLifecycle()
+    val canRedoScenes by viewModel.canRedoScenes.collectAsStateWithLifecycle()
     val accents = LocalShonenAccents.current
 
     val scenes = project?.scenes.orEmpty()
@@ -192,6 +195,28 @@ fun ScenesScreen(
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(
+                        onClick = viewModel::undoSceneChange,
+                        enabled = canUndoScenes,
+                        modifier = Modifier.testTag("undo_scene_change")
+                    ) { Text("Undo") }
+                    TextButton(
+                        onClick = viewModel::redoSceneChange,
+                        enabled = canRedoScenes,
+                        modifier = Modifier.testTag("redo_scene_change")
+                    ) { Text("Redo") }
+                    Text(
+                        "Scene edits autosave · Undo/redo lasts for this session.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             if (scenes.isEmpty()) {
@@ -294,6 +319,7 @@ fun ScenesScreen(
                             onPlay = { onPlayFromScene(index) },
                             onMoveUp = { viewModel.moveScene(index, -1) },
                             onMoveDown = { viewModel.moveScene(index, 1) },
+                            onDuplicate = { viewModel.duplicateScene(index) },
                             onDelete = { viewModel.deleteScene(scene.id) }
                         )
                     }
@@ -365,6 +391,7 @@ private fun SceneTimelineCard(
     onPlay: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
     val accents = LocalShonenAccents.current
@@ -518,6 +545,13 @@ private fun SceneTimelineCard(
                         }
                     }
                     Row {
+                        IconButton(onClick = onDuplicate, modifier = Modifier.testTag("scene_duplicate_${scene.sceneNumber}")) {
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription = "Duplicate scene",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         IconButton(onClick = onMoveUp, enabled = canMoveUp) {
                             Icon(
                                 Icons.Default.ArrowUpward,

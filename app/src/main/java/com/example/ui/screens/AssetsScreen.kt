@@ -5,8 +5,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -34,8 +31,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +45,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,7 +65,10 @@ import com.example.model.AssetKind
 import com.example.model.AssetSource
 import com.example.model.BackgroundAssetStatus
 import com.example.model.CharacterAssetStatus
+import com.example.model.CharacterDefinition
 import com.example.model.StarterCatalog
+import com.example.engine.ShonenCharacterBlueprint
+import com.example.engine.ShonenCharacterCatalog
 import com.example.ui.AnimeStudioViewModel
 import com.example.ui.components.BackgroundThumbnailCanvas
 import com.example.ui.components.CharacterPortraitCanvas
@@ -109,6 +106,7 @@ fun AssetsScreen(
     var selectedCategory by remember { mutableStateOf("All") }
     var pendingTarget by remember { mutableStateOf<PickTarget?>(null) }
     var showAddSlotDialog by remember { mutableStateOf(false) }
+    var editingCharacter by remember { mutableStateOf<CharacterDefinition?>(null) }
 
     val archetypes = remember(characterStatuses) {
         (StarterCatalog.characterArchetypes + characterStatuses.map { it.definition.archetype }).distinct()
@@ -151,10 +149,6 @@ fun AssetsScreen(
         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    val customSlotCount = remember(characterStatuses) {
-        characterStatuses.count { it.definition.isCustomSlot }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -173,7 +167,7 @@ fun AssetsScreen(
                 subtitle = "${characterStatuses.size} Heroes · ${backgroundStatuses.size} Stages · Multi-Pack",
                 accentColor = accents.gold,
                 trailing = {
-                    if (selectedTab == 0 && customSlotCount < 12) {
+                    if (selectedTab == 0) {
                         FilledTonalButton(
                             onClick = { showAddSlotDialog = true },
                             modifier = Modifier.testTag("add_custom_character_button"),
@@ -263,6 +257,7 @@ fun AssetsScreen(
                                             )
                                         )
                                     },
+                                    onEditParts = { editingCharacter = status.definition },
                                     onReset = {
                                         viewModel.resetCustomAsset(
                                             AssetKind.CHARACTER,
@@ -357,11 +352,38 @@ fun AssetsScreen(
     }
 
     if (showAddSlotDialog) {
-        AddCustomCharacterDialog(
+        val starterBlueprint = remember {
+            ShonenCharacterCatalog.randomBlueprint()
+        }
+        CharacterCreatorDialog(
+            initialName = "",
+            initialAccentHex = ShonenCharacterCatalog.accentHex(starterBlueprint.palette),
+            initialBlueprint = starterBlueprint,
+            sessionKey = "new-character",
+            viewModel = viewModel,
+            assetVersion = assetVersion,
             onDismiss = { showAddSlotDialog = false },
-            onCreate = { name, hex ->
-                viewModel.addCustomCharacterSlot(name, hex)
+            onSave = { name, accentHex, blueprint ->
+                viewModel.addCustomCharacterSlot(name, accentHex, blueprint)
                 showAddSlotDialog = false
+            }
+        )
+    }
+    editingCharacter?.let { character ->
+        val starterBlueprint = remember(character.id) {
+            viewModel.assetManager.getCharacterBlueprint(character.id) ?: ShonenCharacterCatalog.randomBlueprint()
+        }
+        CharacterCreatorDialog(
+            initialName = character.displayName,
+            initialAccentHex = character.accentHex,
+            initialBlueprint = starterBlueprint,
+            sessionKey = "edit-${character.id}",
+            viewModel = viewModel,
+            assetVersion = assetVersion,
+            onDismiss = { editingCharacter = null },
+            onSave = { name, accentHex, blueprint ->
+                viewModel.saveCustomCharacterBlueprint(character.id, name, accentHex, blueprint)
+                editingCharacter = null
             }
         )
     }
@@ -443,6 +465,7 @@ private fun CharacterAssetCard(
     viewModel: AnimeStudioViewModel,
     assetVersion: Long,
     onPick: () -> Unit,
+    onEditParts: () -> Unit,
     onReset: () -> Unit
 ) {
     val accents = LocalShonenAccents.current
@@ -508,6 +531,15 @@ private fun CharacterAssetCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (def.isCustomSlot) {
+                    TextButton(
+                        onClick = onEditParts,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_parts_${def.id}"),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp)
+                    ) {
+                        Text("Customize parts", maxLines = 1)
+                    }
+                }
                 if (status.diagnosticNote != null) {
                     Text(
                         text = status.diagnosticNote,
@@ -659,74 +691,4 @@ private fun SourceBadge(source: AssetSource, modifier: Modifier = Modifier) {
         AssetSource.FALLBACK -> accents.gold.copy(alpha = 0.92f) to Color.Black
     }
     StudioTagPill(text = source.label.uppercase(), containerColor = bg, contentColor = fg, modifier = modifier)
-}
-
-@Composable
-private fun AddCustomCharacterDialog(
-    onDismiss: () -> Unit,
-    onCreate: (String, String) -> Unit
-) {
-    val accents = LocalShonenAccents.current
-    val swatches = listOf(
-        "#FF3B4E" to accents.vermilion,
-        "#18E0FF" to accents.cyan,
-        "#FFB800" to accents.gold,
-        "#16C784" to accents.emerald,
-        "#8B5CF6" to accents.violet
-    )
-    var name by remember { mutableStateOf("") }
-    var selectedHex by remember { mutableStateOf(swatches.first().first) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.assets_add_slot)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Character Name") },
-                    placeholder = { Text("e.g. Kai Tanaka") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("Aura Accent", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    swatches.forEach { (hex, color) ->
-                        val selected = selectedHex == hex
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable { selectedHex = hex }
-                        )
-                    }
-                }
-                Text(
-                    text = "You can pick a custom transparent PNG after creating the slot (otherwise it falls back to a tinted shonen starter hero).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onCreate(name.ifBlank { "Custom Hero" }, selectedHex) },
-                enabled = name.isNotBlank()
-            ) {
-                Text("Create")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.studio_cancel))
-            }
-        }
-    )
 }

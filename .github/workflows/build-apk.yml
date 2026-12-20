@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-debug-apk:
-    name: Assemble debug APK
+    name: Test and assemble debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -50,5 +50,13 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Assemble APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Run unit tests and assemble APK
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimeScript2D-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

@@ -17,7 +17,13 @@ enum class HairStyle {
     SLICK_CAPTAIN,
     BRAIDED_WARRIOR,
     SHORT_CROP_FADE,
-    LONG_STRAIGHT_FLOW
+    LONG_STRAIGHT_FLOW,
+    CURLY_CROWN,
+    UNDERCUT_RIDGE,
+    SIDE_BRAID,
+    DOUBLE_BUNS,
+    WAVY_SHOULDER,
+    FEATHERED_LAYERS
 }
 
 enum class OutfitStyle {
@@ -30,7 +36,14 @@ enum class OutfitStyle {
     SHINOBI_VEST,
     ACADEMY_BLAZER,
     CYBER_HOODIE,
-    SHRINE_ROBE
+    SHRINE_ROBE,
+    CELESTIAL_KIMONO,
+    TECH_ARMOR,
+    STREETWEAR,
+    ROYAL_UNIFORM,
+    BATTLE_DRESS,
+    EXPLORER_CLOAK,
+    ORACLE_ROBE
 }
 
 enum class FaceAccessory {
@@ -45,21 +58,37 @@ enum class FaceAccessory {
     LOWER_FACE_MASK,
     CHEEK_MARKS,
     HORN_CREST,
-    EARRINGS_DROP
+    EARRINGS_DROP,
+    FRECKLES,
+    STAR_MARK,
+    MONOCLE,
+    CROWN,
+    FLOWER_CLIP,
+    EAR_CUFF,
+    MOON_MARK,
+    FACE_PAINT
 }
 
 enum class BuildType(val shoulderFactor: Float, val headFactor: Float, val neckFactor: Float, val chinY: Float) {
     HEROIC(0.265f, 0.136f, 0.056f, -0.495f),
     SLIM_AGILE(0.218f, 0.128f, 0.046f, -0.506f),
     BROAD_TITAN(0.305f, 0.142f, 0.068f, -0.488f),
-    COMPACT_YOUTH(0.232f, 0.138f, 0.048f, -0.508f)
+    COMPACT_YOUTH(0.232f, 0.138f, 0.048f, -0.508f),
+    ATHLETIC(0.278f, 0.132f, 0.055f, -0.497f),
+    TALL_SLENDER(0.246f, 0.130f, 0.051f, -0.501f),
+    STOCKY(0.292f, 0.144f, 0.067f, -0.489f),
+    ELEGANT(0.224f, 0.134f, 0.049f, -0.505f)
 }
 
 enum class EyeShape(val widthFactor: Float, val heightFactor: Float, val lashFactor: Float) {
     SHARP_SHONEN(0.042f, 0.025f, 1.25f),
     WIDE_BRIGHT(0.045f, 0.032f, 1.40f),
     NARROW_COOL(0.044f, 0.020f, 1.20f),
-    FIERCE_SLANT(0.043f, 0.023f, 1.38f)
+    FIERCE_SLANT(0.043f, 0.023f, 1.38f),
+    ROUND_INNOCENT(0.047f, 0.035f, 1.25f),
+    HOODED_MYSTERY(0.046f, 0.018f, 1.34f),
+    SOFT_ALMOND(0.041f, 0.027f, 1.12f),
+    STAR_BRIGHT(0.049f, 0.034f, 1.42f)
 }
 
 enum class WeaponProp {
@@ -69,7 +98,13 @@ enum class WeaponProp {
     SPEAR_STAFF,
     ENERGY_BLADE,
     GREATSWORD,
-    FAN_TALISMAN
+    FAN_TALISMAN,
+    ARC_BOW,
+    CELESTIAL_ORB,
+    WAR_HAMMER,
+    CHAIN_SICKLE,
+    BOOMERANG,
+    RUNIC_WAND
 }
 
 data class ShonenCharacterPalette(
@@ -99,6 +134,8 @@ data class ShonenCharacterBlueprint(
     val weapon: WeaponProp,
     val palette: ShonenCharacterPalette
 )
+
+data class CharacterPalettePreset(val name: String, val palette: ShonenCharacterPalette)
 
 object ShonenCharacterCatalog {
 
@@ -261,6 +298,30 @@ object ShonenCharacterCatalog {
             pal("#E6CFC2", "#BFA395", "#1F0A10", "#0D0406", "#9F1239", "#2DD4BF", "#0F766E", "#5EEAD4", "#181C24", "#0C0E14", "#2DD4BF", "#090B10", "#2DD4BF", "#0F766E", "#2DD4BF")
         )
     )
+
+    val palettePresets: List<CharacterPalettePreset> by lazy {
+        blueprints.map { (id, blueprint) ->
+            val name = id.split('_').joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+            CharacterPalettePreset(name, blueprint.palette)
+        }.distinctBy { it.palette }
+    }
+
+    fun randomBlueprint(random: kotlin.random.Random = kotlin.random.Random.Default): ShonenCharacterBlueprint =
+        ShonenCharacterBlueprint(
+            hair = HairStyle.entries.random(random),
+            outfit = OutfitStyle.entries.random(random),
+            accessory = FaceAccessory.entries.random(random),
+            build = BuildType.entries.random(random),
+            eyeShape = EyeShape.entries.random(random),
+            weapon = WeaponProp.entries.random(random),
+            palette = palettePresets.random(random).palette
+        )
+
+    fun randomPalette(random: kotlin.random.Random = kotlin.random.Random.Default): ShonenCharacterPalette =
+        palettePresets.random(random).palette
+
+    fun accentHex(palette: ShonenCharacterPalette): String =
+        String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and palette.accent)
 
     fun getBlueprint(builtinId: String, customAccentHex: String? = null): ShonenCharacterBlueprint {
         val base = blueprints[builtinId] ?: blueprints.getValue(StarterCatalog.CHAR_REN)

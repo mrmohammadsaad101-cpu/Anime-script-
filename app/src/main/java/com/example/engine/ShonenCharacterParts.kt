@@ -143,6 +143,70 @@ internal class ShonenCharacterParts(
                 path.close()
                 fillAndStroke(canvas, path, p.hairShadow)
             }
+            HairStyle.DOUBLE_BUNS -> {
+                for (side in floatArrayOf(-1f, 1f)) {
+                    val bx = side * u * 0.19f + wind * side * 0.25f
+                    fill.color = p.hairShadow
+                    canvas.drawCircle(bx, -u * 0.79f, u * 0.075f, fill)
+                    canvas.drawCircle(bx, -u * 0.79f, u * 0.075f, stroke)
+                    fill.color = p.hairHighlight
+                    canvas.drawCircle(bx - side * u * 0.018f, -u * 0.815f, u * 0.020f, fill)
+                    fill.color = p.accent
+                    canvas.drawCircle(bx, -u * 0.72f, u * 0.018f, fill)
+                }
+            }
+            HairStyle.CURLY_CROWN -> {
+                fill.color = p.hairShadow
+                canvas.drawOval(-u * 0.22f, -u * 0.94f, u * 0.22f, -u * 0.55f, fill)
+                canvas.drawOval(-u * 0.22f, -u * 0.94f, u * 0.22f, -u * 0.55f, stroke)
+                for (i in -3..3) {
+                    val x = i * u * 0.055f
+                    val y = -u * (0.88f - (3 - kotlin.math.abs(i)) * 0.012f)
+                    fill.color = if (i % 2 == 0) p.hair else p.hairHighlight
+                    canvas.drawCircle(x, y, u * 0.045f, fill)
+                    canvas.drawCircle(x, y, u * 0.045f, stroke)
+                }
+            }
+            HairStyle.SIDE_BRAID -> {
+                for (i in 0..5) {
+                    val bx = -u * 0.16f - i * u * 0.014f - wind * (i * 0.12f)
+                    val by = -u * 0.62f + i * u * 0.064f
+                    val r = u * (0.038f - i * 0.002f)
+                    fill.color = if (i % 2 == 0) p.hair else p.hairShadow
+                    canvas.drawOval(bx - r, by - r, bx + r, by + r, fill)
+                    canvas.drawOval(bx - r, by - r, bx + r, by + r, stroke)
+                }
+                fill.color = p.accent
+                canvas.drawCircle(-u * 0.23f - wind, -u * 0.29f, u * 0.025f, fill)
+            }
+            HairStyle.WAVY_SHOULDER, HairStyle.FEATHERED_LAYERS -> {
+                path.moveTo(-u * 0.17f, -u * 0.82f)
+                path.cubicTo(-u * 0.22f, -u * 0.53f, -u * 0.24f - wind, -u * 0.26f, -u * 0.19f - wind * 1.3f, u * 0.04f)
+                path.quadTo(-u * 0.12f - wind, -u * 0.04f, -u * 0.10f, -u * 0.18f)
+                path.quadTo(-u * 0.02f, -u * 0.03f, 0f, -u * 0.17f)
+                path.quadTo(u * 0.08f, -u * 0.02f, u * 0.10f, -u * 0.18f)
+                path.quadTo(u * 0.17f + wind, -u * 0.02f, u * 0.20f + wind * 0.7f, u * 0.04f)
+                path.cubicTo(u * 0.24f + wind, -u * 0.28f, u * 0.21f, -u * 0.57f, u * 0.17f, -u * 0.82f)
+                path.close()
+                fillAndStroke(canvas, path, p.hairShadow)
+                stroke.color = p.hairHighlight
+                stroke.strokeWidth = inkW * 0.45f
+                canvas.drawLine(-u * 0.14f, -u * 0.15f, -u * 0.12f - wind, u * 0.015f, stroke)
+                canvas.drawLine(u * 0.12f, -u * 0.15f, u * 0.15f + wind, u * 0.015f, stroke)
+            }
+            HairStyle.UNDERCUT_RIDGE -> {
+                path.moveTo(-u * 0.14f, -u * 0.73f)
+                path.lineTo(-u * 0.17f, -u * 0.58f)
+                path.lineTo(-u * 0.08f, -u * 0.51f)
+                path.lineTo(u * 0.12f, -u * 0.50f)
+                path.lineTo(u * 0.18f, -u * 0.62f)
+                path.lineTo(u * 0.15f, -u * 0.78f)
+                path.close()
+                fillAndStroke(canvas, path, p.hairShadow)
+                stroke.color = p.hairHighlight
+                stroke.strokeWidth = inkW * 0.6f
+                for (i in 0..2) canvas.drawLine(-u * 0.12f + i * u * 0.035f, -u * 0.56f, -u * 0.10f + i * u * 0.035f, -u * 0.51f, stroke)
+            }
             HairStyle.FLAME_UPWARD -> {
                 // Tall towering upward blazing hair spikes
                 path.moveTo(-u * 0.16f, -u * 0.62f)
@@ -299,6 +363,58 @@ internal class ShonenCharacterParts(
                 path.lineTo(-u * 0.13f, -u * 0.63f)
                 path.close()
             }
+            HairStyle.CURLY_CROWN -> {
+                path.moveTo(-u * 0.16f, -u * 0.70f)
+                path.cubicTo(-u * 0.20f, -u * 0.91f, -u * 0.04f, -u * 0.98f, u * 0.04f, -u * 0.95f)
+                path.cubicTo(u * 0.17f, -u * 0.93f, u * 0.19f, -u * 0.78f, u * 0.16f, -u * 0.68f)
+                for (i in 2 downTo -2) {
+                    val x = i * u * 0.052f
+                    path.quadTo(x + u * 0.028f, -u * 0.70f, x, -u * 0.64f - abs(i) * u * 0.004f)
+                }
+                path.close()
+            }
+            HairStyle.UNDERCUT_RIDGE -> {
+                path.moveTo(-u * 0.15f, -u * 0.70f)
+                path.lineTo(-u * 0.14f, -u * 0.83f)
+                path.quadTo(-u * 0.03f, -u * 0.99f, u * 0.09f, -u * 0.90f)
+                path.quadTo(u * 0.18f, -u * 0.85f, u * 0.15f, -u * 0.69f)
+                path.lineTo(u * 0.11f, -u * 0.65f)
+                path.lineTo(u * 0.07f, -u * 0.76f)
+                path.lineTo(u * 0.01f, -u * 0.70f)
+                path.lineTo(-u * 0.06f, -u * 0.75f)
+                path.lineTo(-u * 0.11f, -u * 0.64f)
+                path.close()
+            }
+            HairStyle.SIDE_BRAID -> {
+                path.moveTo(-u * 0.16f, -u * 0.71f)
+                path.cubicTo(-u * 0.20f, -u * 0.91f, -u * 0.05f, -u * 0.97f, u * 0.04f, -u * 0.93f)
+                path.cubicTo(u * 0.17f, -u * 0.90f, u * 0.18f, -u * 0.77f, u * 0.15f, -u * 0.68f)
+                path.lineTo(u * 0.12f, -u * 0.58f)
+                path.lineTo(u * 0.08f, -u * 0.72f)
+                path.lineTo(u * 0.01f, -u * 0.67f)
+                path.lineTo(-u * 0.04f, -u * 0.74f)
+                path.lineTo(-u * 0.10f, -u * 0.64f)
+                path.close()
+            }
+            HairStyle.DOUBLE_BUNS -> {
+                path.moveTo(-u * 0.15f, -u * 0.70f)
+                path.cubicTo(-u * 0.19f, -u * 0.89f, -u * 0.04f, -u * 0.97f, u * 0.04f, -u * 0.94f)
+                path.cubicTo(u * 0.17f, -u * 0.91f, u * 0.18f, -u * 0.77f, u * 0.15f, -u * 0.69f)
+                path.lineTo(u * 0.10f, -u * 0.62f)
+                path.quadTo(u * 0.04f, -u * 0.74f, -u * 0.02f, -u * 0.66f)
+                path.quadTo(-u * 0.08f, -u * 0.76f, -u * 0.14f, -u * 0.62f)
+                path.close()
+            }
+            HairStyle.WAVY_SHOULDER, HairStyle.FEATHERED_LAYERS -> {
+                path.moveTo(-u * 0.16f, -u * 0.70f)
+                path.cubicTo(-u * 0.19f, -u * 0.90f, -u * 0.05f, -u * 0.96f, u * 0.04f, -u * 0.93f)
+                path.cubicTo(u * 0.17f, -u * 0.91f, u * 0.18f, -u * 0.78f, u * 0.15f, -u * 0.69f)
+                path.lineTo(u * 0.12f, -u * 0.56f)
+                path.lineTo(u * 0.06f, -u * 0.72f)
+                path.quadTo(u * 0.01f, -u * 0.65f, -u * 0.04f, -u * 0.73f)
+                path.lineTo(-u * 0.11f, -u * 0.57f)
+                path.close()
+            }
             else -> { // SPIKY_HERO, SWEPT_BACK_MENTOR, LONG_WILD_LION
                 path.moveTo(-u * 0.165f, -u * 0.69f)
                 path.lineTo(-u * 0.21f - wind * 0.4f, -u * 0.77f)
@@ -374,14 +490,24 @@ internal class ShonenCharacterParts(
         stroke.color = ink
         stroke.strokeWidth = inkW * 0.95f
         when (style) {
-            OutfitStyle.MENTOR_CLOAK_PAULDRONS, OutfitStyle.CAPTAIN_COAT -> {
+            OutfitStyle.MENTOR_CLOAK_PAULDRONS, OutfitStyle.CAPTAIN_COAT, OutfitStyle.EXPLORER_CLOAK -> {
                 path.reset()
                 path.moveTo(-u * 0.20f, -u * 0.42f)
                 path.cubicTo(-u * 0.37f, -u * 0.28f, -u * 0.44f - wind * 1.5f, -u * 0.05f, -u * 0.48f - wind * 2f, u * 0.10f)
                 path.lineTo(u * 0.40f + wind * 0.8f, u * 0.10f)
                 path.cubicTo(u * 0.38f, -u * 0.12f, u * 0.32f, -u * 0.32f, u * 0.20f, -u * 0.42f)
                 path.close()
-                fillAndStroke(canvas, path, if (style == OutfitStyle.CAPTAIN_COAT) p.accentShadow else p.jacketShadow)
+                fillAndStroke(canvas, path, when (style) {
+                    OutfitStyle.CAPTAIN_COAT -> p.accentShadow
+                    OutfitStyle.EXPLORER_CLOAK -> p.jacket
+                    else -> p.jacketShadow
+                })
+                if (style == OutfitStyle.EXPLORER_CLOAK) {
+                    stroke.color = p.jacketTrim
+                    stroke.strokeWidth = inkW * 0.75f
+                    canvas.drawLine(-u * 0.33f, -u * 0.12f, -u * 0.12f, u * 0.08f, stroke)
+                    canvas.drawLine(u * 0.12f, u * 0.08f, u * 0.35f + wind, -u * 0.12f, stroke)
+                }
             }
             OutfitStyle.BATTLE_JACKET_SCARF -> {
                 path.reset()
@@ -441,7 +567,7 @@ internal class ShonenCharacterParts(
         canvas.drawPath(path, stroke)
 
         when (style) {
-            OutfitStyle.MARTIAL_GI, OutfitStyle.SHRINE_ROBE -> {
+            OutfitStyle.MARTIAL_GI, OutfitStyle.SHRINE_ROBE, OutfitStyle.CELESTIAL_KIMONO, OutfitStyle.ORACLE_ROBE -> {
                 // Classic overlapping V-wrap kimono/gi collar
                 tmp.reset()
                 tmp.moveTo(-u * 0.095f, -u * 0.435f)
@@ -556,6 +682,61 @@ internal class ShonenCharacterParts(
                     canvas.drawRoundRect(rect, u * 0.02f, u * 0.02f, fill)
                     stroke.strokeWidth = inkW * 0.8f
                     canvas.drawRoundRect(rect, u * 0.02f, u * 0.02f, stroke)
+                }
+            }
+            OutfitStyle.TECH_ARMOR -> {
+                for (side in floatArrayOf(-1f, 1f)) {
+                    path.reset()
+                    path.moveTo(side * sw * 0.55f, -u * 0.39f)
+                    path.lineTo(side * sw * 1.02f, -u * 0.31f)
+                    path.lineTo(side * sw * 0.90f, -u * 0.14f)
+                    path.lineTo(side * sw * 0.48f, -u * 0.20f)
+                    path.close()
+                    fillAndStroke(canvas, path, p.accentShadow)
+                    stroke.color = p.jacketTrim
+                    stroke.strokeWidth = thinInk * 1.2f
+                    canvas.drawLine(side * sw * 0.57f, -u * 0.28f, side * sw * 0.89f, -u * 0.24f, stroke)
+                    stroke.color = ink
+                }
+                fill.color = p.aura
+                canvas.drawCircle(0f, -u * 0.22f, u * 0.025f, fill)
+            }
+            OutfitStyle.STREETWEAR -> {
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 0.9f
+                canvas.drawLine(-sw * 0.70f, -u * 0.14f, sw * 0.70f, -u * 0.14f, stroke)
+                rect.set(sw * 0.35f, -u * 0.09f, sw * 0.72f, u * 0.045f)
+                fill.color = p.accentShadow
+                canvas.drawRoundRect(rect, u * 0.012f, u * 0.012f, fill)
+                canvas.drawRoundRect(rect, u * 0.012f, u * 0.012f, stroke)
+            }
+            OutfitStyle.ROYAL_UNIFORM -> {
+                for (side in floatArrayOf(-1f, 1f)) {
+                    stroke.color = p.jacketTrim
+                    stroke.strokeWidth = inkW * 1.25f
+                    canvas.drawLine(side * u * 0.05f, -u * 0.40f, side * u * 0.22f, -u * 0.08f, stroke)
+                    for (i in 0..2) {
+                        fill.color = p.jacketTrim
+                        canvas.drawCircle(side * u * (0.10f + i * 0.03f), -u * (0.32f - i * 0.09f), u * 0.009f, fill)
+                    }
+                }
+            }
+            OutfitStyle.BATTLE_DRESS -> {
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 1.15f
+                canvas.drawLine(-sw * 0.68f, -u * 0.36f, sw * 0.55f, -u * 0.05f, stroke)
+                canvas.drawLine(sw * 0.68f, -u * 0.36f, -sw * 0.55f, -u * 0.05f, stroke)
+                fill.color = p.accent
+                canvas.drawCircle(0f, -u * 0.205f, u * 0.025f, fill)
+            }
+            OutfitStyle.CELESTIAL_KIMONO, OutfitStyle.ORACLE_ROBE -> {
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 0.75f
+                for (side in floatArrayOf(-1f, 1f)) {
+                    canvas.drawLine(side * u * 0.105f, -u * 0.40f, -side * u * 0.06f, -u * 0.08f, stroke)
+                    if (style == OutfitStyle.CELESTIAL_KIMONO) {
+                        for (i in 0..2) canvas.drawCircle(side * u * (0.20f + i * 0.045f), -u * (0.30f - i * 0.10f), u * 0.008f, fill.apply { color = p.accent })
+                    }
                 }
             }
             else -> Unit
@@ -744,6 +925,94 @@ internal class ShonenCharacterParts(
                     canvas.drawRect(rect, stroke)
                 }
             }
+            FaceAccessory.FRECKLES -> {
+                fill.color = Color.argb(210, Color.red(p.accentShadow), Color.green(p.accentShadow), Color.blue(p.accentShadow))
+                for (side in floatArrayOf(-1f, 1f)) {
+                    for (i in 0..2) canvas.drawCircle(side * (eyeSpacing * 1.12f + (i % 2) * u * 0.012f), -u * (0.605f + i * 0.010f), u * 0.0045f, fill)
+                }
+            }
+            FaceAccessory.STAR_MARK, FaceAccessory.MOON_MARK -> {
+                val x = headW * 0.70f
+                val y = -u * 0.72f
+                fill.color = p.jacketTrim
+                path.reset()
+                if (accessory == FaceAccessory.STAR_MARK) {
+                    for (i in 0 until 10) {
+                        val angle = -Math.PI / 2.0 + i * Math.PI / 5.0
+                        val radius = if (i % 2 == 0) u * 0.026f else u * 0.012f
+                        val px = x + kotlin.math.cos(angle).toFloat() * radius
+                        val py = y + kotlin.math.sin(angle).toFloat() * radius
+                        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                    }
+                    path.close()
+                    canvas.drawPath(path, fill)
+                    stroke.color = ink
+                    stroke.strokeWidth = thinInk * 0.7f
+                    canvas.drawPath(path, stroke)
+                } else {
+                    canvas.drawCircle(x, y, u * 0.024f, fill)
+                    fill.color = p.skin
+                    canvas.drawCircle(x + u * 0.012f, y - u * 0.008f, u * 0.021f, fill)
+                }
+            }
+            FaceAccessory.MONOCLE -> {
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = thinInk * 1.3f
+                val cx = eyeSpacing + chinShift
+                canvas.drawCircle(cx, eyeY, u * 0.047f, stroke)
+                canvas.drawLine(cx + u * 0.035f, eyeY + u * 0.035f, cx + u * 0.065f, eyeY + u * 0.10f, stroke)
+                stroke.color = Color.argb(180, 255, 255, 255)
+                canvas.drawLine(cx - u * 0.018f, eyeY - u * 0.024f, cx + u * 0.004f, eyeY - u * 0.034f, stroke)
+            }
+            FaceAccessory.CROWN -> {
+                path.reset()
+                path.moveTo(-u * 0.12f, -u * 0.85f)
+                path.lineTo(-u * 0.12f, -u * 0.94f)
+                path.lineTo(-u * 0.055f, -u * 0.90f)
+                path.lineTo(0f, -u * 0.97f)
+                path.lineTo(u * 0.055f, -u * 0.90f)
+                path.lineTo(u * 0.12f, -u * 0.94f)
+                path.lineTo(u * 0.12f, -u * 0.85f)
+                path.close()
+                fillAndStroke(canvas, path, p.jacketTrim)
+                fill.color = p.accent
+                canvas.drawCircle(0f, -u * 0.91f, u * 0.010f, fill)
+            }
+            FaceAccessory.FLOWER_CLIP -> {
+                val x = headW * 0.88f
+                val y = -u * 0.84f
+                fill.color = p.accent
+                for (i in 0..4) {
+                    val a = i * (Math.PI * 2.0 / 5.0)
+                    val px = x + kotlin.math.cos(a).toFloat() * u * 0.022f
+                    val py = y + kotlin.math.sin(a).toFloat() * u * 0.022f
+                    canvas.drawCircle(px, py, u * 0.016f, fill)
+                }
+                fill.color = p.jacketTrim
+                canvas.drawCircle(x, y, u * 0.009f, fill)
+                stroke.color = ink
+                stroke.strokeWidth = thinInk * 0.7f
+                canvas.drawCircle(x, y, u * 0.038f, stroke)
+            }
+            FaceAccessory.EAR_CUFF -> {
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 0.9f
+                for (side in floatArrayOf(-1f, 1f)) {
+                    val ex = side * headW * 0.98f
+                    canvas.drawArc(ex - u * 0.025f, -u * 0.68f, ex + u * 0.025f, -u * 0.60f, if (side < 0) 280f else 80f, 210f, false, stroke)
+                    fill.color = p.accent
+                    canvas.drawCircle(ex + side * u * 0.014f, -u * 0.63f, u * 0.010f, fill)
+                }
+            }
+            FaceAccessory.FACE_PAINT -> {
+                stroke.color = p.accent
+                stroke.strokeWidth = thinInk * 1.45f
+                for (side in floatArrayOf(-1f, 1f)) {
+                    val x = side * eyeSpacing * 1.25f + chinShift
+                    canvas.drawLine(x, -u * 0.64f, x - side * u * 0.018f, -u * 0.59f, stroke)
+                    canvas.drawLine(x - side * u * 0.006f, -u * 0.59f, x + side * u * 0.018f, -u * 0.57f, stroke)
+                }
+            }
         }
     }
 
@@ -817,6 +1086,80 @@ internal class ShonenCharacterParts(
                     canvas.drawRect(rect, stroke)
                     canvas.restore()
                 }
+            }
+            WeaponProp.ARC_BOW -> {
+                val bx = sw + u * 0.11f
+                val by = -u * 0.34f
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 1.2f
+                path.reset()
+                path.moveTo(bx, by - u * 0.17f)
+                path.quadTo(bx + u * 0.15f, by, bx, by + u * 0.17f)
+                canvas.drawPath(path, stroke)
+                stroke.color = Color.parseColor("#F1F5F9")
+                stroke.strokeWidth = inkW * 0.45f
+                canvas.drawLine(bx, by - u * 0.17f, bx + u * 0.02f, by + u * 0.17f, stroke)
+                canvas.drawLine(bx - u * 0.03f, by, bx + u * 0.13f, by - u * 0.05f, stroke)
+            }
+            WeaponProp.CELESTIAL_ORB -> {
+                val ox = sw + u * 0.12f
+                val oy = -u * 0.32f
+                fill.shader = android.graphics.RadialGradient(ox - u * 0.02f, oy - u * 0.02f, u * 0.085f,
+                    intArrayOf(Color.WHITE, p.aura, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawCircle(ox, oy, u * 0.085f, fill)
+                fill.shader = null
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 0.8f
+                canvas.drawCircle(ox, oy, u * 0.068f, stroke)
+            }
+            WeaponProp.WAR_HAMMER -> {
+                stroke.color = Color.parseColor("#805B35")
+                stroke.strokeWidth = inkW * 1.8f
+                canvas.drawLine(sw * 0.55f, -u * 0.10f, sw + u * 0.16f, -u * 0.48f, stroke)
+                rect.set(sw + u * 0.08f, -u * 0.58f, sw + u * 0.25f, -u * 0.40f)
+                fill.color = p.jacketTrim
+                canvas.drawRoundRect(rect, u * 0.025f, u * 0.025f, fill)
+                stroke.color = ink
+                stroke.strokeWidth = inkW * 0.9f
+                canvas.drawRoundRect(rect, u * 0.025f, u * 0.025f, stroke)
+            }
+            WeaponProp.CHAIN_SICKLE -> {
+                stroke.color = Color.parseColor("#CBD5E1")
+                stroke.strokeWidth = inkW * 0.72f
+                for (i in 0..4) {
+                    val x = sw * 0.45f + i * u * 0.036f
+                    val y = -u * (0.18f + i * 0.038f)
+                    canvas.drawCircle(x, y, u * 0.012f, stroke)
+                }
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 1.6f
+                canvas.drawArc(sw + u * 0.10f, -u * 0.43f, sw + u * 0.27f, -u * 0.23f, 205f, 230f, false, stroke)
+            }
+            WeaponProp.BOOMERANG -> {
+                path.reset()
+                path.moveTo(sw * 0.42f, -u * 0.32f)
+                path.quadTo(sw + u * 0.08f, -u * 0.55f, sw + u * 0.25f, -u * 0.48f)
+                path.lineTo(sw + u * 0.15f, -u * 0.38f)
+                path.quadTo(sw + u * 0.02f, -u * 0.40f, sw * 0.46f, -u * 0.20f)
+                path.close()
+                fillAndStroke(canvas, path, p.aura)
+                stroke.color = Color.WHITE
+                stroke.strokeWidth = inkW * 0.5f
+                canvas.drawLine(sw * 0.48f, -u * 0.30f, sw + u * 0.18f, -u * 0.47f, stroke)
+            }
+            WeaponProp.RUNIC_WAND -> {
+                stroke.color = p.jacketTrim
+                stroke.strokeWidth = inkW * 1.25f
+                canvas.drawLine(sw * 0.50f, -u * 0.10f, sw + u * 0.13f, -u * 0.52f, stroke)
+                fill.color = p.aura
+                val cx = sw + u * 0.14f
+                val cy = -u * 0.54f
+                for (i in 0..3) {
+                    val a = i * Math.PI / 2.0
+                    canvas.drawCircle(cx + kotlin.math.cos(a).toFloat() * u * 0.024f, cy + kotlin.math.sin(a).toFloat() * u * 0.024f, u * 0.014f, fill)
+                }
+                fill.color = Color.WHITE
+                canvas.drawCircle(cx, cy, u * 0.012f, fill)
             }
         }
 

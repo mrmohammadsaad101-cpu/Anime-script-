@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaScannerConnection
@@ -30,9 +31,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.nio.ByteBuffer
 import kotlin.math.ceil
 
 class Mp4VideoExporter(
@@ -53,18 +56,27 @@ class Mp4VideoExporter(
 
         val fps = config.fps.coerceIn(15, 30)
         val totalDurationSec = scenes.sumOf { it.clampedDuration().toDouble() }.toFloat()
+        // Empty-dialogue projects should still export normally, even when the audio switch is on.
+        val includeDialogueAudio = config.includeDialogueAudio && scenes.any { scene ->
+            scene.characters.any { it.dialogueLine.isNotBlank() }
+        }
         val totalFrames = ceil(totalDurationSec * fps).toInt().coerceAtLeast(fps)
         val frameDurationUs = 1_000_000L / fps.toLong()
 
-        val tempFile = File(context.cacheDir, "animescript_export_${System.currentTimeMillis()}.mp4")
+        val stamp = System.currentTimeMillis()
+        val tempFile = File(context.cacheDir, "animescript_video_$stamp.mp4")
+        val tempAudioFile = File(context.cacheDir, "animescript_audio_$stamp.mp4")
+        val finalMuxedFile = File(context.cacheDir, "animescript_final_$stamp.mp4")
         val renderer = AnimeStageRenderer(context)
 
-        // Try requested profile, then gracefully fall back to smaller 16:9 (multiple-of-16) profiles on constrained encoders
-        val profiles = listOf(
-            Profile(config.resolution.width, config.resolution.height, config.resolution.bitrate),
+        // Keep all fallbacks at or below the chosen resolution so a failed encoder never silently upscales.
+        val fallbacks = listOf(
+            Profile(1280, 720, 4_000_000),
             Profile(1024, 576, 2_500_000),
             Profile(768, 432, 1_500_000)
-        ).distinctBy { it.width to it.height }
+        ).filter { it.width <= config.resolution.width && it.height <= config.resolution.height }
+        val profiles = (listOf(Profile(config.resolution.width, config.resolution.height, config.resolution.bitrate)) + fallbacks)
+            .distinctBy { it.width to it.height }
 
         var chosenProfile: Profile? = null
         var codec: MediaCodec? = null
@@ -73,6 +85,25 @@ class Mp4VideoExporter(
         var muxerStarted = false
 
         try {
+            if (includeDialogueAudio) {
+                onProgress(0, totalFrames, "Preparing synthesized dialogue audio…")
+                try {
+                    DialogueAudioRenderer(context).renderToAacMp4(
+                        scenes = scenes,
+                        assetManager = assetManager,
+                        outputMp4 = tempAudioFile,
+                        totalDurationSec = totalDurationSec,
+                        onProgress = { message -> onProgress(0, totalFrames, message) }
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (audioError: Throwable) {
+                    return@withContext ExportState.Error(
+                        "Dialogue audio could not be prepared: ${audioError.localizedMessage ?: "speech synthesis failed"}. Turn off dialogue audio to export video only."
+                    )
+                }
+            }
+
             var lastConfigureError: Throwable? = null
             for (profile in profiles) {
                 runCatching {
@@ -239,8 +270,19 @@ class Mp4VideoExporter(
                 return@withContext ExportState.Error("Exported MP4 file was empty.")
             }
 
-            onProgress(totalFrames, totalFrames, "Saving to Movies/AnimeScript2D/…")
-            publishToMovies(tempFile, episodeTitle)
+            val muxedOutput = if (includeDialogueAudio) {
+                onProgress(totalFrames, totalFrames, "Muxing AAC dialogue with the H.264 video…")
+                try {
+                    muxAudioVideoTracks(tempFile, tempAudioFile, finalMuxedFile)
+                } catch (muxError: Throwable) {
+                    return@withContext ExportState.Error(
+                        "Could not mux synthesized dialogue into the MP4: ${muxError.localizedMessage ?: "media muxing failed"}. Turn off dialogue audio to export video only."
+                    )
+                }
+            } else tempFile
+
+            onProgress(totalFrames, totalFrames, "Saving MP4 to Movies/AnimeScript2D/…")
+            publishToMovies(muxedOutput, episodeTitle)
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
@@ -252,6 +294,95 @@ class Mp4VideoExporter(
             runCatching { codec?.release() }
             runCatching { inputSurface?.release() }
             runCatching { tempFile.delete() }
+            runCatching { tempAudioFile.delete() }
+            runCatching { finalMuxedFile.delete() }
+        }
+    }
+
+    private data class MuxSample(
+        val data: ByteBuffer,
+        val size: Int,
+        val presentationTimeUs: Long,
+        val flags: Int
+    )
+
+    private class TrackCursor(
+        val extractor: MediaExtractor,
+        val inputTrack: Int,
+        val outputTrack: Int,
+        var sample: MuxSample? = null
+    )
+
+    private fun muxAudioVideoTracks(videoFile: File, audioFile: File, outputFile: File): File {
+        val videoExtractor = MediaExtractor()
+        val audioExtractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        try {
+            videoExtractor.setDataSource(videoFile.absolutePath)
+            audioExtractor.setDataSource(audioFile.absolutePath)
+            val videoInputTrack = (0 until videoExtractor.trackCount).firstOrNull {
+                videoExtractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: throw IllegalStateException("Rendered MP4 has no video track.")
+            val audioInputTrack = (0 until audioExtractor.trackCount).firstOrNull {
+                audioExtractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: throw IllegalStateException("Synthesized audio MP4 has no audio track.")
+
+            videoExtractor.selectTrack(videoInputTrack)
+            audioExtractor.selectTrack(audioInputTrack)
+            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val videoOutputTrack = muxer.addTrack(videoExtractor.getTrackFormat(videoInputTrack))
+            val audioOutputTrack = muxer.addTrack(audioExtractor.getTrackFormat(audioInputTrack))
+            muxer.start()
+            muxerStarted = true
+
+            val video = TrackCursor(videoExtractor, videoInputTrack, videoOutputTrack)
+            val audio = TrackCursor(audioExtractor, audioInputTrack, audioOutputTrack)
+            fun loadNext(cursor: TrackCursor) {
+                val timeUs = cursor.extractor.sampleTime
+                if (timeUs < 0L) {
+                    cursor.sample = null
+                    return
+                }
+                val reportedSize = runCatching { cursor.extractor.sampleSize }.getOrDefault(-1L)
+                val capacity = (if (reportedSize > 0L) reportedSize else 4L * 1024 * 1024)
+                    .coerceAtMost(16L * 1024 * 1024).toInt().coerceAtLeast(64 * 1024)
+                val buffer = ByteBuffer.allocateDirect(capacity)
+                val size = cursor.extractor.readSampleData(buffer, 0)
+                if (size < 0) {
+                    cursor.sample = null
+                    return
+                }
+                val flags = cursor.extractor.sampleFlags
+                buffer.position(0)
+                buffer.limit(size)
+                cursor.sample = MuxSample(buffer, size, timeUs, flags)
+            }
+            loadNext(video)
+            loadNext(audio)
+            val info = MediaCodec.BufferInfo()
+            while (video.sample != null || audio.sample != null) {
+                val cursor = when {
+                    video.sample == null -> audio
+                    audio.sample == null -> video
+                    video.sample!!.presentationTimeUs <= audio.sample!!.presentationTimeUs -> video
+                    else -> audio
+                }
+                val sample = cursor.sample ?: continue
+                info.set(0, sample.size, sample.presentationTimeUs, sample.flags)
+                muxer.writeSampleData(cursor.outputTrack, sample.data, info)
+                cursor.extractor.advance()
+                loadNext(cursor)
+            }
+            muxer.stop()
+            muxerStarted = false
+            if (!outputFile.exists() || outputFile.length() == 0L) throw IOException("Combined MP4 was empty.")
+            return outputFile
+        } finally {
+            runCatching { if (muxerStarted) muxer?.stop() }
+            runCatching { muxer?.release() }
+            runCatching { videoExtractor.release() }
+            runCatching { audioExtractor.release() }
         }
     }
 

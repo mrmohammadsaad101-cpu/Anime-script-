@@ -40,16 +40,48 @@ enum class CharacterExpression(val wireName: String, val label: String) {
     HAPPY("happy", "Happy"),
     ANGRY("angry", "Angry"),
     SMUG("smug", "Smug"),
-    EXHAUSTED("exhausted", "Exhausted");
+    EXHAUSTED("exhausted", "Exhausted"),
+    SAD("sad", "Sad"),
+    FEARFUL("fearful", "Fearful"),
+    CONFUSED("confused", "Confused"),
+    EMBARRASSED("embarrassed", "Embarrassed"),
+    WORRIED("worried", "Worried"),
+    BORED("bored", "Bored"),
+    SLEEPY("sleepy", "Sleepy"),
+    PROUD("proud", "Proud"),
+    CURIOUS("curious", "Curious"),
+    DISGUSTED("disgusted", "Disgusted"),
+    TEARY("teary", "Teary"),
+    EVIL_GRIN("evilGrin", "Evil Grin"),
+    LOVE_STRUCK("loveStruck", "Love-Struck"),
+    PAINED("pained", "Pained"),
+    RELIEVED("relieved", "Relieved"),
+    LAUGHING("laughing", "Laughing");
 
     companion object {
         fun fromWire(value: String?): CharacterExpression {
-            val n = value?.trim()?.lowercase()?.replace("_", "")?.replace("-", "") ?: return NEUTRAL
-            entries.firstOrNull { it.wireName.lowercase() == n }?.let { return it }
+            val n = value?.trim()?.lowercase()?.replace("_", "")?.replace("-", "")?.replace(" ", "") ?: return NEUTRAL
+            entries.firstOrNull { it.wireName.lowercase() == n || it.name.lowercase().replace("_", "") == n }?.let { return it }
             return when {
+                n.contains("love") || n.contains("heart") || n.contains("crush") -> LOVE_STRUCK
+                n.contains("evil") || n.contains("villain") || n.contains("menac") -> EVIL_GRIN
+                n.contains("laugh") || n.contains("giggl") || n.contains("chuckl") -> LAUGHING
+                n.contains("teary") || n.contains("tear") || n.contains("cry") || n.contains("weep") -> TEARY
+                n.contains("relief") || n.contains("phew") -> RELIEVED
+                n.contains("pain") || n.contains("hurt") || n.contains("winc") -> PAINED
+                n.contains("disgust") || n.contains("gross") || n.contains("nause") -> DISGUSTED
+                n.contains("curious") || n.contains("wonder") || n.contains("interest") -> CURIOUS
+                n.contains("proud") || n.contains("triumph") -> PROUD
+                n.contains("sleep") || n.contains("drows") -> SLEEPY
+                n.contains("bored") || n.contains("unimpress") -> BORED
+                n.contains("worr") || n.contains("nerv") || n.contains("anx") -> WORRIED
+                n.contains("embarr") || n.contains("shy") || n.contains("blush") -> EMBARRASSED
+                n.contains("confus") || n.contains("puzzl") || n.contains("unsure") -> CONFUSED
+                n.contains("fear") || n.contains("scare") || n.contains("panic") || n.contains("terr") -> FEARFUL
+                n.contains("sad") || n.contains("sorrow") || n.contains("down") -> SAD
                 n.contains("smug") || n.contains("cocky") || n.contains("smirk") || n.contains("confident") -> SMUG
-                n.contains("exhaust") || n.contains("tired") || n.contains("weary") || n.contains("hurt") || n.contains("pant") -> EXHAUSTED
-                n.contains("shock") || n.contains("surpris") || n.contains("scare") || n.contains("gasp") || n.contains("panic") -> SHOCKED
+                n.contains("exhaust") || n.contains("tired") || n.contains("weary") || n.contains("pant") -> EXHAUSTED
+                n.contains("shock") || n.contains("surpris") || n.contains("gasp") -> SHOCKED
                 n.contains("ang") || n.contains("furi") || n.contains("mad") || n.contains("rage") -> ANGRY
                 n.contains("happ") || n.contains("smil") || n.contains("joy") || n.contains("grin") || n.contains("cheer") -> HAPPY
                 n.contains("determ") || n.contains("fierce") || n.contains("serious") || n.contains("focus") || n.contains("brave") -> DETERMINED
@@ -66,16 +98,58 @@ enum class CharacterAction(val wireName: String, val label: String) {
     DASH("dash", "Dash"),
     CLASH("clash", "Clash"),
     POWER_UP("powerUp", "Power Up"),
-    DODGE("dodge", "Dodge");
+    DODGE("dodge", "Dodge"),
+    WAVE("wave", "Wave"),
+    CHEER("cheer", "Cheer"),
+    THINK("think", "Think"),
+    CROSS_ARMS("crossArms", "Cross Arms"),
+    LAUGH("laugh", "Laugh"),
+    CRY("cry", "Cry"),
+    FACEPALM("facepalm", "Facepalm"),
+    SALUTE("salute", "Salute"),
+    KNEEL("kneel", "Kneel"),
+    SWORD_DRAW("swordDraw", "Draw Weapon"),
+    SPIN("spin", "Spin"),
+    JUMP("jump", "Jump"),
+    LAND("land", "Land"),
+    BLOCK("block", "Block"),
+    CAST_SPELL("castSpell", "Cast Spell"),
+    HEAL("heal", "Heal"),
+    THROW("throw", "Throw"),
+    FLY("fly", "Fly"),
+    SNEAK("sneak", "Sneak"),
+    POSE("pose", "Hero Pose"),
+    SHRUG("shrug", "Shrug");
 
     companion object {
         fun fromWire(value: String?): CharacterAction {
             val n = value?.trim()?.lowercase()?.replace("_", "")?.replace("-", "")?.replace(" ", "") ?: return IDLE
             entries.firstOrNull { it.wireName.lowercase() == n || it.name.lowercase().replace("_", "") == n }?.let { return it }
             return when {
+                n.contains("facepalm") || n.contains("headslap") -> FACEPALM
+                n.contains("cross") || n.contains("foldarms") -> CROSS_ARMS
+                n.contains("cheer") || n.contains("celebrat") || n.contains("victory") -> CHEER
+                n.contains("wave") || n.contains("greet") || n.contains("hello") -> WAVE
+                n.contains("think") || n.contains("ponder") || n.contains("consider") -> THINK
+                n.contains("laugh") || n.contains("giggl") || n.contains("chuckl") -> LAUGH
+                n.contains("cry") || n.contains("weep") || n.contains("sob") -> CRY
+                n.contains("salute") -> SALUTE
+                n.contains("kneel") || n.contains("bow") -> KNEEL
+                n.contains("sword") || n.contains("drawweapon") || n.contains("unsheath") -> SWORD_DRAW
+                n.contains("spin") || n.contains("twirl") -> SPIN
+                n.contains("jump") || n.contains("leap") -> JUMP
+                n.contains("land") || n.contains("impact") -> LAND
+                n.contains("block") || n.contains("guard") || n.contains("defend") -> BLOCK
+                n.contains("cast") || n.contains("spell") || n.contains("magic") -> CAST_SPELL
+                n.contains("heal") || n.contains("support") -> HEAL
+                n.contains("throw") || n.contains("toss") -> THROW
+                n.contains("fly") || n.contains("hover") -> FLY
+                n.contains("sneak") || n.contains("creep") || n.contains("stealth") -> SNEAK
+                n.contains("shrug") -> SHRUG
+                n.contains("pose") || n.contains("flex") -> POSE
                 n.contains("power") || n.contains("charge") || n.contains("aura") || n.contains("transform") || n.contains("awaken") -> POWER_UP
-                n.contains("clash") || n.contains("slash") || n.contains("strike") || n.contains("attack") || n.contains("fight") || n.contains("guard") || n.contains("block") -> CLASH
-                n.contains("dodge") || n.contains("evade") || n.contains("leap") || n.contains("backstep") || n.contains("jump") -> DODGE
+                n.contains("clash") || n.contains("slash") || n.contains("strike") || n.contains("attack") || n.contains("fight") -> CLASH
+                n.contains("dodge") || n.contains("evade") || n.contains("backstep") -> DODGE
                 n.contains("dash") || n.contains("sprint") || n.contains("run") || n.contains("rush") || n.contains("lunge") -> DASH
                 n.contains("point") || n.contains("accuse") || n.contains("command") -> POINT
                 n.contains("talk") || n.contains("speak") || n.contains("shout") || n.contains("yell") -> TALK
@@ -127,40 +201,8 @@ data class GeminiModelOption(
 )
 
 object GeminiModels {
-    const val DEFAULT_MODEL_ID = "gemini-3.8-flash"
-
-    val freeTierOptions: List<GeminiModelOption> = listOf(
-        GeminiModelOption(
-            id = "gemini-3.8-flash",
-            displayName = "Gemini 3.8 Flash",
-            badge = "Default",
-            description = "Balanced speed, structured JSON accuracy, and free-tier headroom."
-        ),
-        GeminiModelOption(
-            id = "gemini-4-hydrogen",
-            displayName = "Gemini 4 Hydrogen",
-            badge = "Free Tier",
-            description = "Next-generation free-tier model for expressive shonen dialogue."
-        ),
-        GeminiModelOption(
-            id = "gemini-3.6-flash",
-            displayName = "Gemini 3.6 Flash",
-            badge = "Free Tier",
-            description = "Dependable Flash model with consistent scene pacing."
-        ),
-        GeminiModelOption(
-            id = "gemini-3.5-flash-lite",
-            displayName = "Gemini 3.5 Flash-Lite",
-            badge = "High Quota",
-            description = "Ultra-lightweight model ideal for long multi-chunk documents."
-        ),
-        GeminiModelOption(
-            id = "gemini-3.1-flash-lite",
-            displayName = "Gemini 3.1 Flash-Lite",
-            badge = "High Quota",
-            description = "Compact fast-response option when avoiding 429 rate limits."
-        )
-    )
+    // A conservative fallback only. Settings can discover the models currently exposed to a user's key.
+    const val DEFAULT_MODEL_ID = "gemini-2.5-flash"
 }
 
 sealed interface GenerationState {
@@ -186,13 +228,16 @@ enum class ExportResolution(
     val bitrate: Int,
     val label: String
 ) {
+    HD_1080P(1920, 1080, 8_000_000, "1080p Max"),
     HD_720P(1280, 720, 4_000_000, "720p HD"),
-    SD_576P(1024, 576, 2_500_000, "576p Fast")
+    SD_576P(1024, 576, 2_500_000, "576p Fast"),
+    SD_432P(768, 432, 1_500_000, "432p Compact")
 }
 
 data class ExportConfig(
     val resolution: ExportResolution = ExportResolution.HD_720P,
-    val fps: Int = 24
+    val fps: Int = 24,
+    val includeDialogueAudio: Boolean = true
 )
 
 sealed interface ExportState {

@@ -5,6 +5,8 @@ import com.example.data.importdoc.TextChunker
 import com.example.model.AnimeScene
 import com.example.model.BackgroundDefinition
 import com.example.model.CharacterDefinition
+import com.example.model.GeminiModelOption
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -50,6 +52,52 @@ class GeminiScriptService {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Lists models that the API currently reports as supporting generateContent for this key.
+     * Availability is not a promise of quota, pricing, or regional access.
+     */
+    suspend fun listAvailableModels(apiKey: String): Result<List<GeminiModelOption>> = withContext(Dispatchers.IO) {
+        val result = runCatching {
+            val cleanKey = apiKey.trim()
+            require(cleanKey.isNotEmpty()) { "Save an API key before checking available models." }
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100")
+                .header("x-goog-api-key", cleanKey)
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val apiMessage = runCatching {
+                        JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+                    }.getOrDefault("")
+                    throw IOException("Model discovery failed (HTTP ${response.code})${apiMessage.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}")
+                }
+                val models = JSONObject(body).optJSONArray("models") ?: JSONArray()
+                buildList {
+                    for (index in 0 until models.length()) {
+                        val item = models.optJSONObject(index) ?: continue
+                        val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                        val supportsGenerate = (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                        val id = item.optString("name").removePrefix("models/").trim()
+                        if (supportsGenerate && id.matches(Regex("[a-zA-Z0-9._-]+"))) {
+                            add(
+                                GeminiModelOption(
+                                    id = id,
+                                    displayName = item.optString("displayName").ifBlank { id },
+                                    badge = "Listed",
+                                    description = "The API lists generateContent support. Quotas, pricing, and regional access can still vary."
+                                )
+                            )
+                        }
+                    }
+                }.distinctBy { it.id }.sortedBy { it.displayName.lowercase() }
+            }
+        }
+        result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+        result
+    }
+
     suspend fun generateScript(
         apiKey: String,
         modelId: String,
@@ -80,7 +128,7 @@ class GeminiScriptService {
         if (!safeModel.matches(Regex("[a-zA-Z0-9._-]+"))) {
             return@withContext GeminiGenerationResult.Failure(
                 title = "Invalid Model ID",
-                message = "Model \"$modelId\" contains invalid characters. Pick a free-tier model in Settings.",
+                message = "Model \"$modelId\" contains invalid characters. Choose a model reported by your API key in Settings, or enter a model ID supported by your account.",
                 isKeyError = true
             )
         }
@@ -165,7 +213,7 @@ class GeminiScriptService {
                     }.getOrElse { parseErr ->
                         return@withContext GeminiGenerationResult.Failure(
                             title = "Could Not Parse Script JSON",
-                            message = "Gemini returned an unexpected format on chunk $chunkNum/$total (${parseErr.localizedMessage ?: "invalid JSON"}). Try retrying or switching to gemini-3.8-flash in Settings."
+                            message = "Gemini returned an unexpected format on chunk $chunkNum/$total (${parseErr.localizedMessage ?: "invalid JSON"}). Retry or choose another model listed for your API key in Settings."
                         )
                     }
                     if (episodeTitle == null && !parsed.episodeTitle.isNullOrBlank()) {
@@ -175,7 +223,7 @@ class GeminiScriptService {
                 }
             }
 
-            // Polite pause between chunks to stay under free-tier RPM limits
+            // Small pacing pause between chunks; actual quotas are controlled by the Gemini project.
             if (chunkNum < total) {
                 onProgress(chunkNum, total, "Pacing request before chunk ${chunkNum + 1} of $total…")
                 delay(1_200L)
@@ -340,7 +388,7 @@ class GeminiScriptService {
         if (err.isTimeout) {
             return GeminiGenerationResult.Failure(
                 title = "Request Timed Out",
-                message = "Gemini took too long to respond. Try a shorter excerpt or switch to a Flash-Lite model in Settings.$partialNote"
+                message = "Gemini took too long to respond. Try a shorter excerpt or a different model available to your API key.$partialNote"
             )
         }
         if (err.isNetwork) {
@@ -357,12 +405,12 @@ class GeminiScriptService {
             )
             404 -> GeminiGenerationResult.Failure(
                 title = "Model Not Available",
-                message = "Model \"$modelId\" was not found (HTTP 404). Open Settings and switch to another free-tier model.",
+                message = "Model \"$modelId\" was not found (HTTP 404). Refresh the available-model list in Settings or enter a model supported by your account.",
                 isKeyError = true
             )
             429 -> GeminiGenerationResult.Failure(
-                title = "Free-Tier Rate Limit Reached",
-                message = "Gemini returned HTTP 429 (quota or requests-per-minute limit). Wait ~60 seconds, switch to gemini-3.5-flash-lite in Settings, or lower the document length.$partialNote",
+                title = "Gemini Quota or Rate Limit Reached",
+                message = "Gemini returned HTTP 429. The project quota or requests-per-minute limit may have been reached; check the API project's current limits and retry later.$partialNote",
                 isRateLimit = true
             )
             in 500..599 -> GeminiGenerationResult.Failure(
@@ -409,9 +457,10 @@ class GeminiScriptService {
             - Choose fitting characterId and backgroundId values naturally from the expanded catalogs based on story roles and locations. Keep each story character consistently mapped to the same characterId across all scenes and chunks.
             - cameraMotion MUST be one of: static, zoomIn, zoomOut, panLeft, panRight, shake
             - position MUST be one of: left, center, right (unique positions per scene, 1 to 2 characters preferred, max 3)
-            - expression MUST be one of: neutral, determined, shocked, happy, angry, smug, exhausted
-            - action MUST be one of: idle, talk, point, dash, clash, powerUp, dodge
-            - Vary expressions and actions dynamically (e.g., smug for confident rivals, exhausted after intense fights, powerUp for aura surges, clash for weapon/fist strikes, dodge for evasions).
+            - expression MUST be one of: neutral, determined, shocked, happy, angry, smug, exhausted, sad, fearful, confused, embarrassed, worried, bored, sleepy, proud, curious, disgusted, teary, evilGrin, loveStruck, pained, relieved, laughing
+            - action MUST be one of: idle, talk, point, dash, clash, powerUp, dodge, wave, cheer, think, crossArms, laugh, cry, facepalm, salute, kneel, swordDraw, spin, jump, land, block, castSpell, heal, throw, fly, sneak, pose, shrug
+            - Choose expressive gestures that fit the moment: wave or cheer for greetings/victories, think or shrug for uncertainty, crossArms/pose for attitude, jump/fly for movement, block/dodge for defense, castSpell/heal for supernatural moments, and land/clash/powerUp for fights.
+            - Vary expressions and actions across the episode; keep speaking characters' expression/action compatible with their dialogue and the scene's emotional beat.
             - Keep each dialogueLine punchy and expressive for anime subtitles (max 140 characters). Put dialogueLine on the main speaking character (usually 1 speaker per scene; set dialogueLine to "" for listening characters).
             - Set speedLines=true on dramatic reveals, shocks, shouts, dashes, clashes, or power-ups.
             - Set durationSec between 3.0 and 8.0 seconds depending on dialogue length.

@@ -10,12 +10,22 @@ import com.example.data.importdoc.TextChunker
 import com.example.engine.AnimeAssetManager
 import com.example.engine.AnimePackLoader
 import com.example.engine.AnimeStageRenderer
+import com.example.engine.CharacterBlueprintCodec
+import com.example.engine.BuildType
+import com.example.engine.EyeShape
+import com.example.engine.FaceAccessory
+import com.example.engine.HairStyle
+import com.example.engine.OutfitStyle
+import com.example.engine.WeaponProp
+import com.example.engine.ShonenCharacterCatalog
 import com.example.engine.StageFrameState
 import com.example.model.AnimeScene
 import com.example.model.CameraMotion
 import com.example.model.CharacterAction
 import com.example.model.CharacterExpression
 import com.example.model.GeminiModels
+import com.example.model.ExportConfig
+import com.example.model.ExportResolution
 import com.example.model.SceneCharacter
 import com.example.model.StagePosition
 import com.example.model.StarterCatalog
@@ -35,16 +45,16 @@ import org.robolectric.annotation.Config
 class AnimeScriptCoreTest {
 
     @Test
-    fun defaultModelAndFreeTierListMatchSpec() {
-        assertEquals("gemini-3.8-flash", GeminiModels.DEFAULT_MODEL_ID)
-        val ids = GeminiModels.freeTierOptions.map { it.id }
-        assertTrue(ids.containsAll(listOf(
-            "gemini-4-hydrogen",
-            "gemini-3.8-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-3.6-flash"
-        )))
+    fun defaultModelUsesAConfigurableFallbackRatherThanInventedFreeTierClaims() {
+        assertEquals("gemini-2.5-flash", GeminiModels.DEFAULT_MODEL_ID)
+        assertTrue(GeminiModels.DEFAULT_MODEL_ID.matches(Regex("[a-zA-Z0-9._-]+")))
+    }
+
+    @Test
+    fun exportDefaultsIncludeDialogueAudioAndOfferFourResolutionPresets() {
+        assertTrue(ExportConfig().includeDialogueAudio)
+        assertEquals(ExportResolution.HD_720P, ExportConfig().resolution)
+        assertEquals(setOf(432, 576, 720, 1080), ExportResolution.entries.map { it.height }.toSet())
     }
 
     @Test
@@ -139,15 +149,24 @@ class AnimeScriptCoreTest {
 
     @Test
     fun expandedExpressionsActionsAndFuzzyIdsResolveCleanly() {
-        assertEquals(7, CharacterExpression.entries.size)
+        assertTrue(CharacterExpression.entries.size >= 20)
         assertEquals(CharacterExpression.SMUG, CharacterExpression.fromWire("cocky"))
         assertEquals(CharacterExpression.EXHAUSTED, CharacterExpression.fromWire("tired"))
+        assertEquals(CharacterExpression.LOVE_STRUCK, CharacterExpression.fromWire("loveStruck"))
+        assertEquals(CharacterExpression.ANGRY, CharacterExpression.fromWire("angry"))
+        assertEquals(CharacterExpression.NEUTRAL, CharacterExpression.fromWire("unknownMood"))
+        CharacterExpression.entries.forEach { assertEquals(it, CharacterExpression.fromWire(it.wireName)) }
 
-        assertEquals(7, CharacterAction.entries.size)
+        assertTrue(CharacterAction.entries.size >= 25)
         assertEquals(CharacterAction.POWER_UP, CharacterAction.fromWire("powerUp"))
         assertEquals(CharacterAction.POWER_UP, CharacterAction.fromWire("charge"))
         assertEquals(CharacterAction.CLASH, CharacterAction.fromWire("slash"))
         assertEquals(CharacterAction.DODGE, CharacterAction.fromWire("evade"))
+        assertEquals(CharacterAction.WAVE, CharacterAction.fromWire("wave"))
+        assertEquals(CharacterAction.CROSS_ARMS, CharacterAction.fromWire("crossArms"))
+        assertEquals(CharacterAction.HEAL, CharacterAction.fromWire("heal"))
+        assertEquals(CharacterAction.IDLE, CharacterAction.fromWire("unknown_move"))
+        CharacterAction.entries.forEach { assertEquals(it, CharacterAction.fromWire(it.wireName)) }
 
         val charIds = StarterCatalog.defaultCharacters.map { it.id }.toSet()
         val bgIds = StarterCatalog.defaultBackgrounds.map { it.id }.toSet()
@@ -159,6 +178,18 @@ class AnimeScriptCoreTest {
         assertEquals("volcanic_caldera", StarterCatalog.normalizeBackgroundId("volcano", bgIds))
         assertEquals("tournament_stadium", StarterCatalog.normalizeBackgroundId("tournament ring", bgIds))
         assertEquals(StarterCatalog.BG_ROOFTOP, StarterCatalog.normalizeBackgroundId("nonexistent_xyz", bgIds))
+    }
+
+    @Test
+    fun savedCharacterBlueprintRoundTripsAndCombinatorialCatalogIsLarge() {
+        val blueprint = ShonenCharacterCatalog.randomBlueprint()
+        val encoded = CharacterBlueprintCodec.encode(blueprint)
+        assertEquals(blueprint, CharacterBlueprintCodec.decode(encoded))
+        assertNull(CharacterBlueprintCodec.decode("not valid JSON"))
+
+        val combinations = HairStyle.entries.size.toLong() * OutfitStyle.entries.size * FaceAccessory.entries.size *
+            BuildType.entries.size * EyeShape.entries.size * WeaponProp.entries.size * ShonenCharacterCatalog.palettePresets.size
+        assertTrue("Creator should offer a large combinatorial library: $combinations", combinations > 100_000_000L)
     }
 
     @Test

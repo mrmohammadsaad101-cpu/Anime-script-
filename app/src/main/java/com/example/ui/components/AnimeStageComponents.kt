@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.AnimeAssetManager
 import com.example.engine.AnimeStageRenderer
+import com.example.engine.ShonenCharacterBlueprint
 import com.example.engine.StageFrameState
 import com.example.ui.theme.LocalShonenAccents
 import java.util.Locale
@@ -86,8 +87,27 @@ fun CharacterPortraitCanvas(
     modifier: Modifier = Modifier,
     contentDesc: String = "Character portrait",
     widthPx: Int = AnimeAssetManager.DEFAULT_CHAR_THUMB_PX,
-    heightPx: Int = AnimeAssetManager.DEFAULT_CHAR_THUMB_PX
+    heightPx: Int = AnimeAssetManager.DEFAULT_CHAR_THUMB_PX,
+    blueprint: ShonenCharacterBlueprint? = null
 ) {
+    if (blueprint != null) {
+        Canvas(modifier = modifier.semantics { contentDescription = contentDesc }) {
+            @Suppress("UNUSED_VARIABLE")
+            val _version = assetVersion
+            drawIntoCanvas { canvas ->
+                renderer.drawCharacterPortrait(
+                    canvas = canvas.nativeCanvas,
+                    width = size.width,
+                    height = size.height,
+                    characterId = characterId,
+                    assetManager = assetManager,
+                    accentHex = accentHex,
+                    blueprint = blueprint
+                )
+            }
+        }
+        return
+    }
     val accentColor = parseAccentColor(accentHex, MaterialTheme.colorScheme.primary)
     val cachedInitial = remember(characterId, accentHex, assetVersion, widthPx, heightPx) {
         assetManager.getCachedCharacterThumbnail(characterId, accentHex, widthPx, heightPx)?.asImageBitmap()

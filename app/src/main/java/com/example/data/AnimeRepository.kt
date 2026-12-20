@@ -10,12 +10,16 @@ import com.example.data.local.SecureSettingsStore
 import com.example.data.remote.GeminiGenerationResult
 import com.example.data.remote.GeminiScriptService
 import com.example.engine.AnimeAssetManager
+import com.example.engine.CharacterBlueprintCodec
+import com.example.engine.ShonenCharacterBlueprint
+import com.example.engine.ShonenCharacterCatalog
 import com.example.model.AnimeProject
 import com.example.model.AnimeScene
 import com.example.model.AppSettings
 import com.example.model.AssetKind
 import com.example.model.BackgroundDefinition
 import com.example.model.CharacterDefinition
+import com.example.model.GeminiModelOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -129,6 +133,9 @@ class AnimeRepository(
         )
     }
 
+    suspend fun listAvailableGeminiModels(): Result<List<GeminiModelOption>> =
+        geminiService.listAvailableModels(settingsStore.getApiKey())
+
     suspend fun setCustomAssetImage(
         uri: Uri,
         kind: AssetKind,
@@ -151,7 +158,8 @@ class AnimeRepository(
                         accentHex = accentHex ?: previous?.accentHex,
                         filePath = newPath,
                         isCustomSlot = isCustomSlot || (previous?.isCustomSlot == true),
-                        updatedAtMillis = System.currentTimeMillis()
+                        updatedAtMillis = System.currentTimeMillis(),
+                        blueprintJson = previous?.blueprintJson
                     )
                 )
                 if (previous != null && previous.filePath != newPath) {
@@ -161,30 +169,59 @@ class AnimeRepository(
         }
     }
 
-    suspend fun addCustomCharacterSlot(displayName: String, accentHex: String): Result<String> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val slug = displayName.trim().lowercase()
-                    .replace(Regex("[^a-z0-9]+"), "_")
-                    .trim('_')
-                    .ifEmpty { "hero" }
-                val id = "${slug}_${(System.currentTimeMillis() % 10000)}"
-                val key = AnimeAssetManager.assetKey(AssetKind.CHARACTER, id)
-                customAssetDao.upsert(
-                    CustomAssetEntity(
-                        key = key,
-                        kind = AssetKind.CHARACTER.wireName,
-                        assetId = id,
-                        displayName = displayName.trim().ifEmpty { "Custom Hero" },
-                        accentHex = accentHex,
-                        filePath = "",
-                        isCustomSlot = true,
-                        updatedAtMillis = System.currentTimeMillis()
-                    )
+    suspend fun addCustomCharacterSlot(
+        displayName: String,
+        accentHex: String,
+        blueprint: ShonenCharacterBlueprint = ShonenCharacterCatalog.randomBlueprint()
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val name = displayName.trim().ifEmpty { "Custom Hero" }
+            val slug = name.lowercase()
+                .replace(Regex("[^a-z0-9]+"), "_")
+                .trim('_')
+                .ifEmpty { "hero" }
+            val id = "${slug}_${UUID.randomUUID().toString().take(8)}"
+            val key = AnimeAssetManager.assetKey(AssetKind.CHARACTER, id)
+            customAssetDao.upsert(
+                CustomAssetEntity(
+                    key = key,
+                    kind = AssetKind.CHARACTER.wireName,
+                    assetId = id,
+                    displayName = name,
+                    accentHex = accentHex,
+                    filePath = "",
+                    isCustomSlot = true,
+                    updatedAtMillis = System.currentTimeMillis(),
+                    blueprintJson = CharacterBlueprintCodec.encode(blueprint)
                 )
-                id
-            }
+            )
+            id
         }
+    }
+
+    suspend fun saveCustomCharacterBlueprint(
+        characterId: String,
+        displayName: String,
+        accentHex: String,
+        blueprint: ShonenCharacterBlueprint
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val key = AnimeAssetManager.assetKey(AssetKind.CHARACTER, characterId)
+            val previous = customAssetDao.getByKey(key)
+                ?: throw IllegalArgumentException("Custom character no longer exists")
+            require(previous.isCustomSlot) { "Only custom character slots can be edited" }
+            customAssetDao.upsert(
+                previous.copy(
+                    displayName = displayName.trim().ifEmpty { previous.displayName },
+                    accentHex = accentHex,
+                    filePath = "",
+                    blueprintJson = CharacterBlueprintCodec.encode(blueprint),
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+            if (previous.filePath.isNotBlank()) assetManager.deleteLocalFile(previous.filePath)
+        }
+    }
 
     suspend fun resetCustomAsset(kind: AssetKind, assetId: String) = withContext(Dispatchers.IO) {
         val key = AnimeAssetManager.assetKey(kind, assetId)

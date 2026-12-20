@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
-import com.example.model.GeminiModels
 import com.example.ui.AnimeStudioViewModel
 import com.example.ui.components.ShonenSectionHeader
 import com.example.ui.components.StudioTagPill
@@ -68,6 +67,9 @@ fun SettingsScreen(
     contentPadding: PaddingValues
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val availableModels by viewModel.availableGeminiModels.collectAsStateWithLifecycle()
+    val isDiscoveringModels by viewModel.isDiscoveringModels.collectAsStateWithLifecycle()
+    val modelDiscoveryMessage by viewModel.modelDiscoveryMessage.collectAsStateWithLifecycle()
     val accents = LocalShonenAccents.current
 
     var apiKeyInput by remember { mutableStateOf("") }
@@ -90,7 +92,7 @@ fun SettingsScreen(
         ) {
             ShonenSectionHeader(
                 title = stringResource(R.string.nav_settings),
-                subtitle = "API key, free-tier Gemini models & playback",
+                subtitle = "AI access, model availability & playback",
                 accentColor = accents.vermilion
             )
 
@@ -140,6 +142,11 @@ fun SettingsScreen(
                         text = stringResource(R.string.settings_api_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Your prompts and source text are sent directly from this device to Google when you generate. The key is encrypted at rest, but this app currently has no private proxy server; restrict the key in Google AI Studio and review Google's current data and billing terms.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accents.gold
                     )
 
                     OutlinedTextField(
@@ -193,7 +200,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Free-Tier Gemini Model Picker
+            // 2. Discover models exposed to the user's API key. Quotas and pricing are not inferred.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
@@ -213,8 +220,38 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = viewModel::refreshAvailableGeminiModels,
+                            enabled = settings.hasApiKey && !isDiscoveringModels,
+                            modifier = Modifier.testTag("refresh_gemini_models")
+                        ) {
+                            Text(if (isDiscoveringModels) "Checking…" else "Check this API key")
+                        }
+                        Text(
+                            text = modelDiscoveryMessage ?: if (settings.hasApiKey) {
+                                "Model availability is checked live; quota and pricing can still vary."
+                            } else {
+                                "Save an API key to discover models reported by your account."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-                    GeminiModels.freeTierOptions.forEach { option ->
+                    if (availableModels.isEmpty() && !isDiscoveringModels) {
+                        Text(
+                            "No discovered models to show yet. You can still enter a model ID supported by your account below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    availableModels.forEach { option ->
                         val selected = settings.selectedModelId == option.id
                         Surface(
                             modifier = Modifier
@@ -272,7 +309,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Optional Custom Model ID
+                    // Optional manual model ID for accounts or model versions not returned in the first catalog page.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -330,7 +367,7 @@ fun SettingsScreen(
                         )
                     }
                     Text(
-                        text = "Documents are split into ~3,200-character chunks on paragraph boundaries with a 1.2s cooldown and automatic 429 retry to stay within free-tier rate limits.",
+                        text = "Documents are split into paragraph-aware chunks. The app paces requests and retries temporary 429/5xx responses, but project quotas and billing are controlled by Google and are not guaranteed here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
